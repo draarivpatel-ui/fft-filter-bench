@@ -1184,11 +1184,6 @@
     }
     $('engineBadge').textContent = 'local DSP engine ready';
     bindControls(); bindExports(); bindProbes();
-    // Add a pin hint node that keyboard probing updates.
-    const hint = document.createElement('span');
-    hint.id = 'pinHint'; hint.className = 'hint';
-    hint.textContent = 'Probe free';
-    $('signalReadout').appendChild(hint);
     // A bookmark hash fully describes a benchmark; it wins over the default
     // preset so a shared URL reproduces the sender's exact state.
     const hashCfg = D.parseConfigHash

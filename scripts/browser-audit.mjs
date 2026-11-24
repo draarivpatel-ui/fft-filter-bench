@@ -120,6 +120,46 @@ async function auditViewport(browser, width, height) {
   }
   check(`${tag} FIR response: all 3 views paint`, true);
 
+  const signalCanvas = page.locator('#signalCanvas');
+  await signalCanvas.scrollIntoViewIfNeeded();
+  await signalCanvas.focus();
+  await page.keyboard.press('End');
+  const pinStructure = await page.evaluate(() => {
+    const pin = document.getElementById('pinHint');
+    const readout = document.getElementById('signalReadout');
+    return {
+      exists: !!pin,
+      separate: !!(pin && readout && !readout.contains(pin)),
+      text: pin ? pin.textContent : '',
+      readout: readout ? readout.textContent : '',
+    };
+  });
+  check(`${tag} pin status survives signal readout updates`,
+    pinStructure.exists && pinStructure.separate && /sample 2047/.test(pinStructure.readout),
+    `${pinStructure.text}; ${pinStructure.readout.slice(0, 44)}`);
+
+  const signalBox = await signalCanvas.boundingBox();
+  if (!signalBox) throw new Error('signal canvas has no layout box');
+  await page.mouse.move(signalBox.x + signalBox.width * 0.2, signalBox.y + signalBox.height * 0.45);
+  await page.waitForTimeout(40);
+  await page.keyboard.press('Enter');
+  const pinnedReadout = await page.textContent('#signalReadout');
+  const pinnedText = await page.textContent('#pinHint');
+  await page.mouse.move(signalBox.x + signalBox.width * 0.8, signalBox.y + signalBox.height * 0.45);
+  await page.waitForTimeout(40);
+  const pinnedAfterMove = await page.textContent('#signalReadout');
+  check(`${tag} probe pin resists pointer movement`,
+    pinnedText.trim() === 'Probe pinned' && pinnedAfterMove === pinnedReadout,
+    `${pinnedText}; ${pinnedAfterMove.slice(0, 44)}`);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(signalBox.x + signalBox.width * 0.35, signalBox.y + signalBox.height * 0.45);
+  await page.waitForTimeout(40);
+  const releasedText = await page.textContent('#pinHint');
+  const releasedReadout = await page.textContent('#signalReadout');
+  check(`${tag} probe release resumes pointer movement`,
+    releasedText.trim() === 'Probe free' && releasedReadout !== pinnedAfterMove,
+    `${releasedText}; ${releasedReadout.slice(0, 44)}`);
+
   // Group-delay curves must be finite numbers on screen (probe readout).
   await page.click('[data-firview="grpDelay"]');
   const gdSample = await page.evaluate(() => {
