@@ -155,8 +155,8 @@ function phase(real, imag) {
 /** Parseval: sum|x[n]|^2 = (1/N) * sum|X[k]|^2. */
 function parsevalEnergy(timeReal, timeImag, freqReal, freqImag) {
   const n = timeReal.length;
-  if (freqReal.length !== n || freqImag.length !== n) {
-    throw new RangeError('time and frequency arrays must share one length');
+  if ((timeImag && timeImag.length !== n) || freqReal.length !== n || freqImag.length !== n) {
+    throw new RangeError('timeReal, timeImag and frequency arrays must share one length');
   }
   let timeEnergy = 0, freqEnergy = 0;
   for (let i = 0; i < n; i++) {
@@ -198,13 +198,24 @@ const FILTER_FAMILIES = ['butterworth', 'chebyshev', 'highpass', 'bandpass'];
  * stimulus, not a measurement of any physical system.
  */
 function synthesizeSignal(options = {}) {
-  const n = nextPowerOfTwo(options.n ?? 1024);
+  const requestedN = options.n ?? 1024;
+  if (!isFiniteNumber(requestedN) || requestedN <= 0) throw new RangeError(`n must be positive and finite, got ${requestedN}`);
+  const n = nextPowerOfTwo(requestedN);
   const fs = options.fs ?? 48000;
+  if (!isFiniteNumber(fs) || fs <= 0) throw new RangeError(`sample rate must be positive and finite, got ${fs}`);
   const tones = options.tones ?? [
     { freqHz: 1000, amp: 0.8 }, { freqHz: 7000, amp: 0.5 }, { freqHz: 17000, amp: 0.3 }
   ];
-  const noise = clamp(options.noise ?? 0.1, 0, 2);
+  if (!Array.isArray(tones)) throw new RangeError('tones must be an array');
+  for (const tone of tones) {
+    if (!isFiniteNumber(tone.freqHz) || tone.freqHz < 0) throw new RangeError(`tone frequency must be nonnegative and finite, got ${tone.freqHz}`);
+    if (!isFiniteNumber(tone.amp)) throw new RangeError(`tone amplitude must be finite, got ${tone.amp}`);
+  }
+  const rawNoise = options.noise ?? 0.1;
+  if (!isFiniteNumber(rawNoise)) throw new RangeError(`noise must be finite, got ${rawNoise}`);
+  const noise = clamp(rawNoise, 0, 2);
   const seed = options.seed ?? 12345;
+  if (!isFiniteNumber(seed)) throw new RangeError(`seed must be finite, got ${seed}`);
   let s = seed >>> 0;
   const rand = () => {
     s = (s + 0x6D2B79F5) >>> 0;
@@ -390,12 +401,25 @@ function designFilter(options = {}) {
 /* -------------------------------------------------------------------------- */
 
 function quadraticRoots(a, b, c) {
-  // Roots of a*z^2 + b*z + c = 0, returned as complex pairs.
-  if (Math.abs(a) < EPS) return [{ real: -c / b, imag: 0 }, { real: -c / b, imag: 0 }];
+  // Roots of a*z^2 + b*z + c = 0. Exact degeneracies report only finite
+  // roots: in the z-plane the missing companion roots sit at infinity.
+  if (a === 0) {
+    if (b === 0) return [];
+    return [{ real: -c / b, imag: 0 }];
+  }
   const disc = b * b - 4 * a * c;
   if (disc >= 0) {
     const s = Math.sqrt(disc);
-    return [{ real: (-b + s) / (2 * a), imag: 0 }, { real: (-b - s) / (2 * a), imag: 0 }];
+    if (s === 0) {
+      const r = -b / (2 * a);
+      return [{ real: r, imag: 0 }, { real: r, imag: 0 }];
+    }
+    // Numerically stable form: never subtract two nearly equal quantities
+    // when resolving the small root of a widely separated pair.
+    const q = -0.5 * (b + (b < 0 ? -s : s));
+    const r1 = q / a;
+    const r2 = q === 0 ? 0 : c / q;
+    return [{ real: r1, imag: 0 }, { real: r2, imag: 0 }];
   }
   const re = -b / (2 * a), im = Math.sqrt(-disc) / (2 * Math.abs(a));
   return [{ real: re, imag: im }, { real: re, imag: -im }];
@@ -430,28 +454,34 @@ function biquadStability(coeffs) {
 function biquadFrequencyResponse(coeffs, w) {
   const B = [coeffs.b0, coeffs.b1, coeffs.b2];
   const A = [1, coeffs.a1, coeffs.a2];
-  let br = 0, bi = 0, ar = 0, ai = 0;
-  let dbr = 0, dbi = 0, dar = 0, dai = 0;
-  for (let k = 0; k < 3; k++) {
-    const c = Math.cos(k * w), s = -Math.sin(k * w);
-    br += B[k] * c; bi += B[k] * s;
-    ar += A[k] * c; ai += A[k] * s;
-    dbr += -k * B[k] * c; dbi += -k * B[k] * s;
-    dar += -k * A[k] * c; dai += -k * A[k] * s;
-  }
-  const b2 = br * br + bi * bi, a2 = ar * ar + ai * ai;
-  const magnitude = Math.sqrt(b2 / a2);
-  const phase = Math.atan2(bi, br) - Math.atan2(ai, ar);
+  const parts = ww => {
+    let br = 0, bi = 0, ar = 0, ai = 0;
+    let dbr = 0, dbi = 0, dar = 0, dai = 0;
+    for (let k = 0; k < 3; k++) {
+      const c = Math.cos(k * ww), s = -Math.sin(k * ww);
+      br += B[k] * c; bi += B[k] * s;
+      ar += A[k] * c; ai += A[k] * s;
+      dbr += -k * B[k] * c; dbi += -k * B[k] * s;
+      dar += -k * A[k] * c; dai += -k * A[k] * s;
+    }
+    return { br, bi, ar, ai, dbr, dbi, dar, dai, b2: br * br + bi * bi, a2: ar * ar + ai * ai };
+  };
+  const delayFrom = p => -(p.dbr * p.br + p.dbi * p.bi) / p.b2 + (p.dar * p.ar + p.dai * p.ai) / p.a2;
+  const p = parts(w);
+  const magnitude = Math.sqrt(p.b2 / p.a2);
+  const phase = Math.atan2(p.bi, p.br) - Math.atan2(p.ai, p.ar);
   // -D arg B + D arg A. At an exact transmission zero B = 0, the analytic
-  // expression is 0/0. Evaluate the limit from a nearby frequency instead of
-  // emitting NaN, which would otherwise corrupt CSV and SVG exports.
+  // expression is 0/0. Evaluate one nearby point directly. Do not recurse:
+  // an identically zero numerator or a unit-circle pole is singular at every
+  // nearby frequency too, and recursion never reaches a base case.
   let groupDelay;
-  if (b2 < 1e-24 || a2 < 1e-24) {
+  if (p.b2 < 1e-24 || p.a2 < 1e-24) {
     const h = 1e-5;
-    const near = biquadFrequencyResponse(coeffs, clamp(w + (w < PI * 0.5 ? h : -h), 0, PI));
-    groupDelay = Number.isFinite(near.groupDelay) ? near.groupDelay : 0;
+    const nearW = clamp(w + (w < PI * 0.5 ? h : -h), 0, PI);
+    const near = parts(nearW);
+    groupDelay = near.b2 >= 1e-24 && near.a2 >= 1e-24 && Number.isFinite(delayFrom(near)) ? delayFrom(near) : 0;
   } else {
-    groupDelay = -(dbr * br + dbi * bi) / b2 + (dar * ar + dai * ai) / a2;
+    groupDelay = delayFrom(p);
   }
   return { magnitude, phase, groupDelay };
 }
@@ -716,24 +746,31 @@ function firFrequencyResponseEx(coefficients, w) {
   for (let i = 0; i < coefficients.length; i++) {
     if (!Number.isFinite(coefficients[i])) throw new RangeError('fir coefficients must be finite');
   }
-  let br = 0, bi = 0, dbr = 0, dbi = 0;
-  for (let k = 0; k < coefficients.length; k++) {
-    const c = Math.cos(k * w), s = -Math.sin(k * w);
-    br += coefficients[k] * c;
-    bi += coefficients[k] * s;
-    dbr += -k * coefficients[k] * c;
-    dbi += -k * coefficients[k] * s;
-  }
-  const b2 = br * br + bi * bi;
-  const magnitude = Math.sqrt(b2);
-  const phase = Math.atan2(bi, br);
+  const parts = ww => {
+    let br = 0, bi = 0, dbr = 0, dbi = 0;
+    for (let k = 0; k < coefficients.length; k++) {
+      const c = Math.cos(k * ww), s = -Math.sin(k * ww);
+      br += coefficients[k] * c;
+      bi += coefficients[k] * s;
+      dbr += -k * coefficients[k] * c;
+      dbi += -k * coefficients[k] * s;
+    }
+    return { br, bi, dbr, dbi, b2: br * br + bi * bi };
+  };
+  const delayFrom = p => -(p.dbr * p.br + p.dbi * p.bi) / p.b2;
+  const p = parts(w);
+  const magnitude = Math.sqrt(p.b2);
+  const phase = Math.atan2(p.bi, p.br);
   let groupDelay;
-  if (b2 < 1e-24) {
+  if (p.b2 < 1e-24) {
+    // Same one-sided limit convention as the biquad response, implemented
+    // without recursion so an all-zero FIR cannot overflow the call stack.
     const h = 1e-5;
-    const near = firFrequencyResponseEx(coefficients, clamp(w + (w < PI * 0.5 ? h : -h), 0, PI));
-    groupDelay = Number.isFinite(near.groupDelay) ? near.groupDelay : 0;
+    const nearW = clamp(w + (w < PI * 0.5 ? h : -h), 0, PI);
+    const near = parts(nearW);
+    groupDelay = near.b2 >= 1e-24 && Number.isFinite(delayFrom(near)) ? delayFrom(near) : 0;
   } else {
-    groupDelay = -(dbr * br + dbi * bi) / b2;
+    groupDelay = delayFrom(p);
   }
   return { magnitude, phase, groupDelay };
 }
@@ -1351,6 +1388,10 @@ function specMaskCheck(sweep, spec, extras = {}) {
   const { freq, mag } = sweep;
   if (!freq || !mag || freq.length !== mag.length || freq.length < 2) {
     throw new RangeError('sweep must provide equal-length freq and mag arrays');
+  }
+  for (let i = 0; i < freq.length; i++) {
+    if (!Number.isFinite(freq[i])) throw new RangeError(`sweep.freq[${i}] is not finite`);
+    if (i > 0 && freq[i] <= freq[i - 1]) throw new RangeError('sweep.freq must be strictly increasing');
   }
   const pb = spec.passband, sbList = spec.stopbands || [];
   if (!Array.isArray(pb) || pb.length !== 2 || !(pb[0] < pb[1])) {

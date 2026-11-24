@@ -359,11 +359,16 @@
     ctx.strokeStyle = color; ctx.lineWidth = width || 1.6;
     ctx.beginPath();
     const stride = Math.max(1, Math.floor(n / Math.max(1, (w - m.l - m.r))));
-    for (let i = 0; i < n; i += stride) {
+    const drawPoint = i => {
       const x = m.l + (w - m.l - m.r) * i / (n - 1);
       const y = m.t + (h - m.t - m.b) * (1 - (finite(values[i], min) - min) / range);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
+    };
+    for (let i = 0; i < n; i += stride) drawPoint(i);
+    // Downsampling must still terminate on the final datum. Otherwise a long
+    // waveform visibly stops short of Nyquist or the final sample whenever
+    // (n - 1) is not divisible by the stride.
+    if ((n - 1) % stride !== 0) drawPoint(n - 1);
     ctx.stroke();
   }
 
@@ -535,9 +540,9 @@
       const far = cRad > maxR;
       const px = far ? cx + (c.x / cRad) * edgePx : cx + c.x * scale;
       const py = far ? cy - (c.y / cRad) * edgePx : cy - c.y * scale;
-      const g = add(svg, 'g', { class: 'pz-mark' + (far ? ' pz-far' : ''), tabindex: '0', role: 'button', 'aria-label': 'zero marker' });
-      const t = add(g, 'title', {});
       const label = `zero ${fmtComplex(c.x, c.y)} | multiplicity ${c.multiplicity} | radius ${fmt(cRad, 5)}${far ? ' (off chart)' : ''}`;
+      const g = add(svg, 'g', { class: 'pz-mark' + (far ? ' pz-far' : ''), tabindex: '0', role: 'button', 'aria-label': label });
+      const t = add(g, 'title', {});
       t.textContent = label;
       add(g, 'circle', { cx: px, cy: py, r: 14, fill: 'none', stroke: 'none', 'pointer-events': 'all' });
       if (far) {
@@ -560,9 +565,9 @@
     }
     for (const c of clusterRoots(poles, tol)) {
       const px = cx + c.x * scale, py = cy - c.y * scale, s = 7;
-      const g = add(svg, 'g', { class: 'pz-mark', tabindex: '0', role: 'button', 'aria-label': 'pole marker' });
-      const t = add(g, 'title', {});
       const label = `pole ${fmtComplex(c.x, c.y)} | multiplicity ${c.multiplicity} | radius ${fmt(Math.hypot(c.x, c.y), 5)}`;
+      const g = add(svg, 'g', { class: 'pz-mark', tabindex: '0', role: 'button', 'aria-label': label });
+      const t = add(g, 'title', {});
       t.textContent = label;
       add(g, 'circle', { cx: px, cy: py, r: 14, fill: 'none', stroke: 'none', 'pointer-events': 'all' });
       const col = cssVar('--signal-b', '#ff87b2');
@@ -871,12 +876,15 @@
         const step = ev.shiftKey ? 10 : 1;
         let handled = true;
         if (key === 'signal') {
-          const cur = state.probe.signal == null ? 0.5 : state.probe.signal;
-          if (ev.key === 'ArrowLeft') state.probe.signal = D.clamp(cur - step / 100, 0, 1);
-          else if (ev.key === 'ArrowRight') state.probe.signal = D.clamp(cur + step / 100, 0, 1);
-          else if (ev.key === 'Home') state.probe.signal = 0;
-          else if (ev.key === 'End') state.probe.signal = 1;
+          const last = state.data.input.length - 1;
+          const curIndex = state.probe.signal == null ? Math.round(last / 2) : Math.round(state.probe.signal * last);
+          let nextIndex = curIndex;
+          if (ev.key === 'ArrowLeft') nextIndex = Math.max(0, curIndex - step);
+          else if (ev.key === 'ArrowRight') nextIndex = Math.min(last, curIndex + step);
+          else if (ev.key === 'Home') nextIndex = 0;
+          else if (ev.key === 'End') nextIndex = last;
           else handled = false;
+          state.probe.signal = last > 0 ? nextIndex / last : 0;
         } else {
           const max = key === 'spectrum' ? state.data.spectrum.bins.length - 1 :
             key === 'bode' ? state.data.bode.freq.length - 1 :

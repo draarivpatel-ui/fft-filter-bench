@@ -7,7 +7,7 @@
   "main": "src/dsp.mjs",
   "scripts": {
     "build": "node scripts/build-bundle.mjs",
-    "test": "node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs ui.test.cjs ui2.test.cjs",
+    "test": "node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs",
     "bench": "node scripts/bench.mjs",
     "audit": "node scripts/browser-audit.mjs"
   },

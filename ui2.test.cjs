@@ -279,7 +279,7 @@ test('clicking an FIR zero marker reports its exact coordinates and multiplicity
   const h = bench();
   const marks = h.get('firZeroSvg').querySelectorAll('.pz-mark');
   assert.ok(marks.length > 0);
-  const zeroMark = marks.find(m => m.getAttribute('aria-label') === 'zero marker');
+  const zeroMark = marks.find(m => m.getAttribute('aria-label').startsWith('zero '));
   zeroMark.dispatchEvent({ type: 'click' });
   const note = h.get('firZeroNote').textContent;
   assert.match(note, /zero [-0-9.]+\+?[-0-9.]+i/);
@@ -291,7 +291,7 @@ test('clicking an FIR zero marker reports its exact coordinates and multiplicity
 test('keyboard Enter on a pole marker reports the pole multiplicity', () => {
   const h = bench();
   const marks = h.get('firZeroSvg').querySelectorAll('.pz-mark');
-  const poleMark = marks.find(m => m.getAttribute('aria-label') === 'pole marker');
+  const poleMark = marks.find(m => m.getAttribute('aria-label').startsWith('pole '));
   assert.ok(poleMark, 'no pole marker');
   h.event(poleMark, 'keydown', { key: 'Enter' });
   const note = h.get('firZeroNote').textContent;
@@ -304,7 +304,7 @@ test('IIR pole-zero markers expose coordinate tooltips and pick readouts', () =>
   const h = bench();
   const marks = h.get('poleZeroSvg').querySelectorAll('.pz-mark');
   assert.ok(marks.length >= 3);
-  const poleMark = marks.find(m => m.getAttribute('aria-label') === 'pole marker');
+  const poleMark = marks.find(m => m.getAttribute('aria-label').startsWith('pole '));
   poleMark.dispatchEvent({ type: 'click' });
   const note = h.get('poleZeroNote').textContent;
   assert.match(note, /pole [-0-9.]+\+?[-0-9.]+i/);
@@ -328,14 +328,14 @@ test('FIR z-plane marker count tracks the tap count', () => {
   input(h, 'firTaps', '17');
   const d = h.sandbox.__FFTB__.data.firPz;
   assert.equal(d.zeros.length, 16);
-  const zeroMarks = h.get('firZeroSvg').querySelectorAll('.pz-mark').filter(m => m.getAttribute('aria-label') === 'zero marker');
+  const zeroMarks = h.get('firZeroSvg').querySelectorAll('.pz-mark').filter(m => m.getAttribute('aria-label').startsWith('zero '));
   assert.ok(zeroMarks.length >= 14, `zero markers ${zeroMarks.length} for 16 zeros`);
   h.dispose();
 });
 
 test('z-plane markers carry a title tooltip with exact coordinates', () => {
   const h = bench();
-  const mark = h.get('firZeroSvg').querySelectorAll('.pz-mark').find(m => m.getAttribute('aria-label') === 'zero marker');
+  const mark = h.get('firZeroSvg').querySelectorAll('.pz-mark').find(m => m.getAttribute('aria-label').startsWith('zero '));
   const tip = mark.querySelectorAll('title')[0];
   assert.ok(tip, 'marker missing tooltip');
   assert.match(tip.textContent, /zero [-0-9.]+\+?[-0-9.]+i/);

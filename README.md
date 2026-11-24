@@ -62,10 +62,10 @@ npm test
 Equivalent exact command:
 
 ```sh
-node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs ui.test.cjs ui2.test.cjs
+node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs
 ```
 
-**332 tests passed, 0 failed, 0 skipped:** 37 original engine checks, 56 deepened invariant checks, 63 extended edge-case checks, 99 analysis checks (phase unwrapping, FIR group delay and zero solving, spec-mask verdicts, hashing and exporters), 23 original DOM checks and 54 new-surface DOM checks.
+**343 tests passed, 0 failed, 0 skipped:** 37 original engine checks, 56 deepened invariant checks, 63 extended edge-case checks, 99 analysis checks (phase unwrapping, FIR group delay and zero solving, spec-mask verdicts, hashing and exporters), 7 L510 numerical hardening checks, 23 original DOM checks, 54 new-surface DOM checks and 4 L510 keyboard/chart accessibility checks.
 
 Coverage includes Parseval energy at five transform sizes, IFFT round trips up to N=2048, FFT linearity and circular-shift phase, conjugate symmetry, window symmetry, FIR unity DC gain and linear phase, Butterworth -3.0103 dB at cutoff, Chebyshev ripple depth across five ripple values, highpass and bandpass endpoint gains, Jury stability across all four families and seven cutoffs, pole-zero polynomial residuals, analytic group delay versus central finite differences, matched-cutoff rolloff, exporter round trips, WAV header validity and SVG finiteness. The analysis suite adds companion-QR root solving across tap counts and windows (including dropped-root accounting), backward-error certification, unwrapped-phase continuity, spec-mask pass/fail boundaries, SHA-256 fingerprints, hash round trips, the Q2.30 header and the self-test battery itself.
 
@@ -106,7 +106,8 @@ For CommonJS, `require('./src/dsp.cjs')` exposes the same 62 functions. The anal
 | `test/invariants.test.mjs` | Deepened math, physics, invariant and edge-case checks |
 | `test/extended.test.mjs` | Extended boundary and robustness checks |
 | `test/analysis.test.mjs` | Root solver, FIR response, spec mask, hashing, exporters and self-tests |
-| `ui.test.cjs`, `ui2.test.cjs`, `dom-harness.cjs` | Real controller tests with a deterministic DOM/canvas adapter |
+| `test/l510-revamp.test.mjs` | Degenerate-response termination, quadratic-root conditioning, stimulus validation and spec-axis validation |
+| `ui.test.cjs`, `ui2.test.cjs`, `ui3.test.cjs`, `dom-harness.cjs` | Real controller tests with a deterministic DOM/canvas adapter |
 
 ## Scope and next steps
 
