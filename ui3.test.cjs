@@ -22,6 +22,16 @@ function strokePaths(ctx) {
 }
 
 test('waveform polylines reach the final sample at the right plot edge', () => {
+  const fs = require('node:fs');
+  const css = fs.readFileSync(require('node:path').join(__dirname, 'style.css'), 'utf8');
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*transition-property/, 'reduced-motion rule must remove transform motion');
+  assert.match(css, /@media\s+print\b[\s\S]*\.controls-panel[\s\S]*display:\s*none/, 'print CSS must hide interactive controls');
+  assert.match(css, /input\[type="range"\]\s*\{[^}]*min-height:\s*32px/, 'range inputs must be WCAG-sized targets');
+  assert.match(css, /@media\s+print\b[\s\S]*:root\[data-theme="dark"\]/, 'print tokens must override the dark theme');
+  assert.match(css, /:root\.print-mode\s*\{[^}]*--surface-2:\s*#f2f5f9/, 'beforeprint needs a screen-visible print palette');
+  const appJs = fs.readFileSync(require('node:path').join(__dirname, 'app.js'), 'utf8');
+  assert.match(appJs, /beforeprint[\s\S]*setPrintMode\(true\)/, 'plots must redraw in the print palette');
+  assert.match(appJs, /afterprint[\s\S]*setPrintMode\(false\)/, 'plots must redraw back after printing');
   const h = bench();
   const paths = strokePaths(h.get('signalCanvas').getContext('2d')).filter(p => p.points.length > 100);
   assert.ok(paths.length >= 3, `expected input, IIR and FIR traces, got ${paths.length}`);

@@ -1165,6 +1165,12 @@
       panel.hidden = !panel.hidden;
       $('helpToggle').setAttribute('aria-expanded', String(!panel.hidden));
     });
+    const setPrintMode = active => {
+      document.documentElement.classList.toggle('print-mode', active);
+      if (state.data) redraw();
+    };
+    globalThis.addEventListener('beforeprint', () => setPrintMode(true));
+    globalThis.addEventListener('afterprint', () => setPrintMode(false));
     globalThis.addEventListener('resize', () => { if (state.data) redraw(); });
     document.addEventListener('visibilitychange', () => { /* synchronous redraws need no scheduling */ });
     // Expose a small hook for external smoke checks without touching internals.
