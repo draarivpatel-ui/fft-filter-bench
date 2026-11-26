@@ -534,7 +534,11 @@ function filterDiagnostics(input, output, coeffs, toneHz, sampleRate) {
 
 /** Escape one CSV field, quoting when needed. */
 function csvField(value) {
-  const s = String(value);
+  let s = String(value);
+  const lead = (/^[\s\p{Cf}\p{Cc}]*/u.exec(s) || [''])[0];
+  const first = s.charAt(lead.length);
+  const plainNumber = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s.slice(lead.length));
+  if (lead.length > 0 || (first !== '' && '=+-@'.indexOf(first) !== -1 && !(first === '-' && plainNumber))) s = "'" + s;
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
