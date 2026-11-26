@@ -494,6 +494,20 @@ test('an invalid hash falls back to the default preset cleanly', () => {
   h.dispose();
 });
 
+test('a hostile bookmark cannot force invalid modes or an oversized FFT', () => {
+  const hash = '#v=2&fam=brute&n=999999&wn=badwindow&sw=badwindow&pm=badmode&sr=12345';
+  const h = boot(__dirname, { beforeBoot: ({ sandbox }) => { sandbox.location = { hash }; } });
+  assert.deepEqual(h.errors, []);
+  assert.equal(h.get('errorStatus').textContent, '');
+  assert.equal(h.get('filterFamily').value, 'butterworth');
+  assert.equal(h.get('fftSize').value, '2048');
+  assert.equal(h.get('windowSelect').value, 'hamming');
+  assert.equal(h.get('windowForSpectrum').value, 'rectangular');
+  assert.equal(h.get('plotMode').value, 'both');
+  assert.equal(h.sandbox.__FFTB__.data.config.fftSize, 2048);
+  h.dispose();
+});
+
 test('hash restore recomputes data consistent with the restored controls', () => {
   const hash = '#v=2&fam=highpass&fc=0.3&sr=44100';
   const h = boot(__dirname, { beforeBoot: ({ sandbox }) => { sandbox.location = { hash }; } });

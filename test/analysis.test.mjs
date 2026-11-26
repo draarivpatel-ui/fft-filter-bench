@@ -688,6 +688,21 @@ test('hash parser drops non-numeric junk per field', () => {
   assert.equal(p.sampleRate, 44100);
 });
 
+test('hash parser drops invalid enums and out-of-range numeric fields', () => {
+  const p = D.parseConfigHash('v=2&fam=brute&n=999999&wn=badwindow&sw=badwindow&pm=badmode&sr=12345&fc=0.2');
+  assert.equal(p.family, undefined);
+  assert.equal(p.fftSize, undefined);
+  assert.equal(p.window, undefined);
+  assert.equal(p.spectrumWindow, undefined);
+  assert.equal(p.plotMode, undefined);
+  assert.equal(p.sampleRate, undefined);
+  assert.equal(p.fc, 0.2);
+});
+
+test('hash parser treats a version marker with no valid fields as absent', () => {
+  assert.equal(D.parseConfigHash('v=2&fam=brute&n=999999'), null);
+});
+
 test('hash parser ignores unknown keys', () => {
   const p = D.parseConfigHash('v=2&bogus=1&fc=0.2');
   assert.equal(p.bogus, undefined);

@@ -30,7 +30,7 @@ Biquad       H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2)
 Group delay  -d/dw arg H(e^jw), evaluated analytically
 ```
 
-Butterworth lowpass and highpass use RBJ-style sections with `Q = 1/sqrt(2)`, placing the -3.0103 dB point exactly at `w0`. Bandpass uses a constant-0-dB-peak section. Chebyshev Type I lowpass places its analog prototype poles at `-sinh(v) sin(pi/4) +/- j cosh(v) cos(pi/4)` with `v = asinh(1/eps)/2` and `eps = sqrt(10^(rippleDb/10) - 1)`, then applies a prewarped bilinear transform at `w0`. Because order 2 is even, the passband maximum occurs at DC; the numerator is scaled by `10^(rippleDb/20)` so the passband maximum is 0 dB and DC sits at `-rippleDb`.
+Butterworth lowpass and highpass use RBJ-style sections with `Q = 1/sqrt(2)`, placing the -3.0103 dB point exactly at `w0`. Bandpass uses a constant-0-dB-peak section. Chebyshev Type I lowpass places its analog prototype poles at `-sinh(v) sin(pi/4) +/- j cosh(v) cos(pi/4)` with `v = asinh(1/eps)/2` and `eps = sqrt(10^(rippleDb/10) - 1)`, then applies a prewarped bilinear transform at `w0`. With unity DC gain this even-order prototype peaks at `+rippleDb` inside the passband; the numerator is scaled down by `10^(rippleDb/20)` so that interior peak is 0 dB and DC sits at `-rippleDb`.
 
 FIR filters are odd-tap windowed-sinc designs with rectangular, Hann, Hamming or Blackman windows, normalized to unity DC gain. Stability is checked with the second-order Jury criterion plus explicit pole radii. At a transmission zero the analytic group delay is 0/0, so the engine resolves the finite limit from a nearby frequency instead of emitting NaN.
 
@@ -44,7 +44,7 @@ FIR filters are odd-tap windowed-sinc designs with rectangular, Hann, Hamming or
 - Spec-mask compliance verifier: enter passband/stopband edges, a ripple ceiling, attenuation floor and linear-phase symmetry tolerance; the mask is drawn over the measured response and a live PASS/FAIL badge reports the combined verdict for every applicable filter, with the per-filter ripple, attenuation, transition width and symmetry numbers printed below.
 - Pure WebAudio audition: synthesizes the current benchmark stimulus locally and plays it dry, through the biquad or through the FIR. Stop and mute controls are always reachable, samples are hard-clamped to [-1, 1] and gain is clamped to 0.8. No audio files, media elements or network streams.
 - In-page self-test battery: FFT/IFFT round-trip error below 1e-10, Parseval's theorem, Butterworth cutoff gain, FIR unity DC gain and constant group delay, BIBO pole stability across all families, polynomial root solving, the SHA-256 known vector and spec-mask pass/fail cases, with per-test PASS lines and a summary.
-- URL-hash bookmarking: `Bookmark` serializes the full design state into a versioned `#v=2...` hash, copies the URL to the clipboard and restores it exactly on load.
+- URL-hash bookmarking: `Bookmark` serializes the full design state into a versioned `#v=2...` hash, copies the URL to the clipboard and restores valid control values exactly on load while dropping out-of-range or unknown fields.
 - Real-time diagnostics: stability, maximum pole radius, gain at cutoff, DC group delay, input and output RMS, Parseval relative error and finite-sample status.
 - Four synthetic presets, plus controls for sample rate, FFT size, tone frequencies, noise, seed, filter family, cutoff, ripple, Q, FIR taps and window.
 - Pointer and keyboard probes. Arrow keys move, Shift moves ten, Home and End jump to the endpoints, Enter pins the probe and Escape releases it.
@@ -65,7 +65,7 @@ Equivalent exact command:
 node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
 ```
 
-**344 tests passed, 0 failed, 0 skipped:** 37 original engine checks, 56 deepened invariant checks, 63 extended edge-case checks, 99 analysis checks (phase unwrapping, FIR group delay and zero solving, spec-mask verdicts, hashing and exporters), 7 L510 numerical hardening checks, 23 original DOM checks, 54 new-surface DOM checks, 4 L510 keyboard/chart accessibility checks and 1 Batch 6 hardening check.
+**347 tests passed, 0 failed, 0 skipped:** 37 original engine checks, 56 deepened invariant checks, 63 extended edge-case checks, 101 analysis checks (phase unwrapping, FIR group delay and zero solving, spec-mask verdicts, hashing and exporters), 7 L510 numerical hardening checks, 23 original DOM checks, 55 new-surface DOM checks, 4 L510 keyboard/chart accessibility checks and 1 Batch 6 hardening check.
 
 Coverage includes Parseval energy at five transform sizes, IFFT round trips up to N=2048, FFT linearity and circular-shift phase, conjugate symmetry, window symmetry, FIR unity DC gain and linear phase, Butterworth -3.0103 dB at cutoff, Chebyshev ripple depth across five ripple values, highpass and bandpass endpoint gains, Jury stability across all four families and seven cutoffs, pole-zero polynomial residuals, analytic group delay versus central finite differences, matched-cutoff rolloff, exporter round trips, WAV header validity and SVG finiteness. The analysis suite adds companion-QR root solving across tap counts and windows (including dropped-root accounting), backward-error certification, unwrapped-phase continuity, spec-mask pass/fail boundaries, SHA-256 fingerprints, hash round trips, the Q2.30 header and the self-test battery itself.
 
@@ -89,7 +89,7 @@ const wav = D.exportWAV(output, 48000);
 console.log(stability.stable, bode.mag[0], wav.length);
 ```
 
-For CommonJS, `require('./src/dsp.cjs')` exposes the same 62 functions. The analysis additions include `firBode`, `firPoleZero`, `firStability`, `firSymmetryError`, `polyRoots`, `specMaskCheck`, `sha256Hex`, `exportEmbeddedHeader`, `exportPythonSnippet`, `exportDesignReport`, `exportDesignReportCSV`, `serializeConfigHash`, `parseConfigHash` and `runSelfTests`.
+For CommonJS, `require('./src/dsp.cjs')` exposes the same 97 exports. The analysis additions include `firBode`, `firPoleZero`, `firStability`, `firSymmetryError`, `polyRoots`, `specMaskCheck`, `sha256Hex`, `exportEmbeddedHeader`, `exportPythonSnippet`, `exportDesignReport`, `exportDesignReportCSV`, `serializeConfigHash`, `parseConfigHash` and `runSelfTests`.
 
 ## Source map
 

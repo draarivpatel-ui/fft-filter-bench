@@ -77,6 +77,10 @@ test('isPowerOfTwo edge cases', () => {
   assert.equal(D.isPowerOfTwo(3), false);
   assert.equal(D.isPowerOfTwo(1024), true);
   assert.equal(D.isPowerOfTwo(2.5), false);
+  for (const p of [49, 50, 51, 52]) {
+    assert.equal(D.isPowerOfTwo(2 ** p), true, `2^${p}`);
+    assert.equal(D.isPowerOfTwo(2 ** p + 1), false, `2^${p}+1`);
+  }
 });
 
 test('bitReverseIndex maps indices correctly', () => {

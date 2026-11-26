@@ -54,10 +54,13 @@ export function linearToDb(mag) { return 20 * Math.log10(Math.max(Math.abs(mag),
 /* -------------------------------------------------------------------------- */
 
 export function isPowerOfTwo(n) {
-  // Use floating-point arithmetic so values above 2^31 are not truncated by
-  // JavaScript's 32-bit bitwise operators.
+  // Use exact integer division so values above 2^31 are not truncated by
+  // JavaScript's 32-bit bitwise operators and neighbors of large powers do
+  // not false-positive through log2 rounding.
   if (!Number.isSafeInteger(n) || n <= 0) return false;
-  return Math.log2(n) % 1 === 0;
+  let v = n;
+  while (v % 2 === 0) v /= 2;
+  return v === 1;
 }
 
 export function nextPowerOfTwo(n) {
@@ -368,9 +371,10 @@ export function chebyshevLowpass(fc, rippleDb = 1, fs = 1) {
   const d2 = k * k - A1 * k + A0;
   let b0 = K / d0, b1 = 2 * K / d0, b2 = K / d0;
   const a1 = d1 / d0, a2 = d2 / d0;
-  // Even-order Chebyshev has a passband maximum at DC. Scale the numerator
-  // so the passband maximum is 0 dB, matching the Butterworth reference.
-  // The passband then spans -rippleDb .. 0 dB and DC sits at -rippleDb.
+  // With unity DC gain this even-order prototype peaks at +rippleDb inside
+  // the passband. Scale the numerator down so that interior peak is 0 dB,
+  // matching the Butterworth reference. The passband then spans
+  // -rippleDb .. 0 dB and DC sits at -rippleDb.
   const normalize = Math.pow(10, rippleDb / 20);
   b0 /= normalize; b1 /= normalize; b2 /= normalize;
   return { b0, b1, b2, a1, a2 };
@@ -1705,6 +1709,41 @@ const HASH_SCHEMA = [
   ['srp', 'specRippleDb', 'num'], ['sat', 'specAttenDb', 'num'],
   ['ssy', 'specSymmetryErr', 'num']
 ];
+
+// Bookmarked values must stay inside the real control surface. Otherwise a
+// shared URL can select modes the UI does not offer or force very large FFTs.
+const HASH_ENUMS = {
+  family: new Set(FILTER_FAMILIES),
+  sampleRate: new Set([16000, 44100, 48000]),
+  fftSize: new Set([512, 1024, 2048, 4096]),
+  window: new Set(WINDOW_NAMES),
+  spectrumWindow: new Set(WINDOW_NAMES),
+  plotMode: new Set(['both', 'output']),
+  bodeView: new Set(['mag', 'phase', 'phaseUnwrapped', 'grpDelay']),
+  firView: new Set(['mag', 'phaseUnwrapped', 'grpDelay'])
+};
+const HASH_RANGES = {
+  fc: [0.01, 0.49], rippleDb: [0.1, 6], Q: [0.5, 12],
+  tone1Hz: [100, 8000], tone2Hz: [1000, 22000], noise: [0, 0.6],
+  seed: [0, 4294967295], firTaps: [9, 129],
+  specEdge1Hz: [0, 24000], specEdge2Hz: [0, 24000],
+  specRippleDb: [0.01, 12], specAttenDb: [1, 140], specSymmetryErr: [0, 1]
+};
+
+function canonicalHashValue(configKey, kind, value) {
+  let v = value;
+  if (kind !== 'str') {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return undefined;
+    v = kind === 'int' ? Math.trunc(num) : num;
+  }
+  const allowed = HASH_ENUMS[configKey];
+  if (allowed && !allowed.has(v)) return undefined;
+  const range = HASH_RANGES[configKey];
+  if (range && (v < range[0] || v > range[1])) return undefined;
+  return v;
+}
+
 export const CONFIG_HASH_VERSION = '2';
 
 /** Serialize a config object into a compact bookmark hash string (no '#'). */
@@ -1713,11 +1752,11 @@ export function serializeConfigHash(config = {}) {
   for (const [hk, ck, kind] of HASH_SCHEMA) {
     const v = config[ck];
     if (v === undefined || v === null) continue;
-    if ((kind === 'num' || kind === 'int') && !Number.isFinite(Number(v))) continue;
-    const enc = kind === 'str'
-      ? String(v).replace(/[^A-Za-z0-9_.-]/g, '')
-      : String(kind === 'int' ? Math.trunc(Number(v)) : Number(v));
-    if (enc === '' || enc === 'NaN' || enc === 'Infinity' || enc === '-Infinity') continue;
+    const cleaned = kind === 'str' ? String(v).replace(/[^A-Za-z0-9_.-]/g, '') : v;
+    const canonical = canonicalHashValue(ck, kind, cleaned);
+    if (canonical === undefined) continue;
+    const enc = String(canonical);
+    if (enc === '') continue;
     parts.push(hk + '=' + enc);
   }
   return parts.join('&');
@@ -1725,14 +1764,15 @@ export function serializeConfigHash(config = {}) {
 
 /**
  * Parse a bookmark hash string ('#' optional) into a plain config object.
- * Returns null when the string carries no recognizable version marker, so a
- * page shared without a hash starts from defaults instead of corrupt state.
- * Unknown keys are ignored; non-numeric junk is dropped field by field.
+ * Returns null when the string carries no recognizable version marker or no
+ * valid fields, so a page shared without a meaningful hash starts from
+ * defaults instead of corrupt state. Unknown keys are ignored; invalid values
+ * are dropped field by field.
  */
 export function parseConfigHash(text) {
   const raw = String(text ?? '').replace(/^#/, '');
   if (!raw) return null;
-  const pairs = {};
+  const pairs = Object.create(null);
   for (const part of raw.split('&')) {
     if (!part) continue;
     const eq = part.indexOf('=');
@@ -1741,17 +1781,18 @@ export function parseConfigHash(text) {
   }
   if (pairs.v !== CONFIG_HASH_VERSION) return null;
   const config = {};
+  let validFields = 0;
   for (const [hk, ck, kind] of HASH_SCHEMA) {
     if (!(hk in pairs)) continue;
     const v = pairs[hk];
-    if (kind === 'str') {
-      if (/^[A-Za-z0-9_.-]+$/.test(v)) config[ck] = v;
-    } else {
-      const num = Number(v);
-      if (Number.isFinite(num)) config[ck] = kind === 'int' ? Math.trunc(num) : num;
+    if (kind === 'str' && !/^[A-Za-z0-9_.-]+$/.test(v)) continue;
+    const canonical = canonicalHashValue(ck, kind, v);
+    if (canonical !== undefined) {
+      config[ck] = canonical;
+      validFields++;
     }
   }
-  return config;
+  return validFields ? config : null;
 }
 
 /* -------------------------------------------------------------------------- */

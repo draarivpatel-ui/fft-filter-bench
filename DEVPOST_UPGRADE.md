@@ -10,7 +10,7 @@ FFT Filter Bench is an offline browser workbench. A seeded synthetic benchmark s
 
 The page draws source and filtered waveforms, windowed FFT magnitude spectra, selectable Bode magnitude / phase / group delay, the FIR impulse response and an SVG pole-zero plane. Live readouts show stability, maximum pole radius, gain at cutoff, DC group delay, input and output RMS, Parseval relative error and finite-sample status.
 
-Four synthetic presets and every control recompute the whole experiment synchronously. Pointer and keyboard probes expose exact numerical values at any sample, bin, frequency or tap. Seven exports are generated locally: a schema-v2 JSON snapshot, coefficient CSV, Bode CSV, spectrum CSV, a C header, and 16-bit PCM WAV files of the input and the filtered output.
+Four synthetic presets and every control recompute the whole experiment synchronously. Pointer and keyboard probes expose exact numerical values at any sample, bin, frequency or tap. Eleven exports are generated locally: a schema-v2 JSON snapshot, coefficient CSV, Bode CSV, spectrum CSV, a biquad C header, an embedded coefficient header, a Python/SciPy snippet, SHA-256-fingerprinted JSON and CSV reports, and 16-bit PCM WAV files of the input and the filtered output.
 
 ## How we built it
 
@@ -26,15 +26,15 @@ The controller keeps one state object, recomputes all derived arrays on each con
 
 The original filter designs in this repository did not pass their own test suite. The Chebyshev lowpass had a DC gain that ranged from about 0.14 to 3.4 depending on cutoff, the Butterworth section reported +0.41 dB instead of about -3 dB at its stated cutoff, and the analytic group delay had the wrong sign, producing hundreds of negative values across the passband. Three of the original 37 tests failed.
 
-Correcting them required choosing one frequency convention and holding it everywhere. `fc` is now cycles per sample with `w0 = 2*pi*fc`, while Bode plots use `w/pi`. The Chebyshev prewarp had to change to `wc = 2*tan(w0/2)`. Even-order Chebyshev has its passband maximum at DC, so the numerator is normalized to a 0 dB passband peak rather than a 1.0 DC gain; the ripple depth is preserved exactly. The corresponding legacy assertion was updated to check that correct invariant instead of being weakened.
+Correcting them required choosing one frequency convention and holding it everywhere. `fc` is now cycles per sample with `w0 = 2*pi*fc`, while Bode plots use `w/pi`. The Chebyshev prewarp had to change to `wc = 2*tan(w0/2)`. With unity DC gain, the even-order Chebyshev prototype peaks at +ripple dB inside the passband, so the numerator is scaled down to place that interior peak at 0 dB; DC and the band edge then sit at -ripple dB. The corresponding legacy assertion was updated to check that correct invariant instead of being weakened.
 
-Other numerical edges surfaced during deeper testing. JavaScript's 32-bit bitwise operators misclassify powers of two above 2^31, so `isPowerOfTwo` now uses safe-integer floating-point math. The double zero at Nyquist produced NaN in the Bode group-delay CSV and SVG, which the nearby-frequency limit resolves. Display clamping is applied only inside the group-delay renderer, never to exported data.
+Other numerical edges surfaced during deeper testing. JavaScript's 32-bit bitwise operators misclassify powers of two above 2^31, while `log2` rounding can false-positive neighbors of very large powers, so `isPowerOfTwo` now uses exact integer division. The double zero at Nyquist produced NaN in the Bode group-delay CSV and SVG, which the nearby-frequency limit resolves. Display clamping is applied only inside the group-delay renderer, never to exported data.
 
 On the controller side, deriving the canvas aspect ratio from `canvas.width` and `canvas.height` made the plots grow on every resize because those attributes are rewritten for DPI scaling. Fixing that required stable per-canvas ratios. The theme toggle's `aria-pressed` state also had to reflect the active light theme rather than the button's next action.
 
 ## Accomplishments
 
-- A 53-function DSP engine is shared between the browser bundle and the Node suite through a generated UMD build.
+- A 97-export DSP engine is shared between the browser bundle and the Node suite through a generated UMD build.
 - Butterworth lowpass now measures -3.0103 dB at `w0` for every tested cutoff from 0.01 to 0.49.
 - Chebyshev I lowpass produces the requested ripple depth within 0.02 dB across five ripple values and three cutoffs, with a 0 dB passband maximum.
 - All four filter families are stable across seven cutoffs, with Jury checks passing and every pole inside the unit circle.
@@ -54,18 +54,22 @@ npm test
 which runs:
 
 ```sh
-node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs ui.test.cjs
+node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
 ```
 
-**109 passed, 0 failed, 0 skipped.**
+**347 passed, 0 failed, 0 skipped.**
 
 | Verification | Observed result |
 | --- | --- |
 | Original engine checks | 37 tests |
-| Deepened invariant and edge-case checks | 56 tests |
-| DOM and controller checks | 16 tests |
-| Test files | 3 |
-| Browser bundle exports | 53 |
+| Deepened invariant checks | 56 tests |
+| Extended edge-case checks | 63 tests |
+| Analysis, root, hash and exporter checks | 101 tests |
+| L510 numerical hardening checks | 7 tests |
+| DOM and controller checks | 82 tests |
+| Batch 6 hardening checks | 1 test |
+| Test files | 9 |
+| Browser bundle exports | 97 |
 | Bode sweep points in the workbench | 512 |
 | WAV export length for 2,048 samples | 4,140 bytes |
 | Captured DOM console / reference errors | 0 |
