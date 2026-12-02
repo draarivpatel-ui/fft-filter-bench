@@ -35,3 +35,9 @@ test('batch6 index enforces a strict offline content security policy', () => {
   }
   assert.ok(!csp.includes('unsafe-inline'), 'CSP must not allow inline script or style');
 });
+
+test('batch6 browser audit uses portable Playwright Chromium, not system Chrome', () => {
+  const src = readFileSync(new URL('../scripts/browser-audit.mjs', import.meta.url), 'utf8');
+  assert.ok(!/channel:\s*['"]chrome['"]/.test(src), 'audit must not require /opt/google/chrome');
+  assert.ok(/chromium\.launch\(\{/.test(src), 'audit still launches Chromium');
+});

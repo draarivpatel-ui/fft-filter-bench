@@ -296,7 +296,6 @@ async function auditViewport(browser, width, height) {
 }
 
 const browser = await chromium.launch({
-  channel: 'chrome',
   headless: true,
   args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
 });
