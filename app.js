@@ -208,10 +208,11 @@
     const specCheckFir = spec && firSpecApplies ? D.specMaskCheck(
       { freq: firBode.freq, mag: firBode.mag },
       { ...spec, symmetryErrorMax: state.specSymmetryErr },
-      { symmetryError }
+      { symmetryError, evaluateMagnitudeDb: f => D.linearToDb(D.firFrequencyResponse(firDesign.coefficients, Math.PI * f).magnitude) }
     ) : null;
     const specCheckIir = spec ? D.specMaskCheck(
-      { freq: bode.freq, mag: bode.mag }, spec, {}
+      { freq: bode.freq, mag: bode.mag }, spec,
+      { evaluateMagnitudeDb: f => D.linearToDb(D.biquadFrequencyResponse(coeffs, Math.PI * f).magnitude) }
     ) : null;
 
     // Windowed FFT spectra of input and IIR output. Amplitudes are normalized
@@ -587,7 +588,9 @@
     const d = state.data;
     drawZPlane($('poleZeroSvg'), d.pz.zeros, d.pz.poles, $('poleZeroNote'), 'Pole-zero plane');
     if ($('poleZeroNote').dataset.picked !== '1') {
-      $('poleZeroNote').textContent = `${d.stability.stable ? 'Stable' : 'Unstable'}: max pole radius ${fmt(d.stability.maxPoleRadius, 5)}, ${d.stability.minPhase ? 'minimum-phase zeros' : 'zeros outside unit circle'}.`;
+      const zeroStatus = d.stability.minPhase ? 'strict minimum-phase zeros' :
+        `${d.stability.zerosOnUnitCircle} zeros on unit circle, ${d.stability.zerosOutsideUnitCircle} outside (not strict minimum phase)`;
+      $('poleZeroNote').textContent = `${d.stability.stable ? 'Stable' : 'Unstable'}: max pole radius ${fmt(d.stability.maxPoleRadius, 5)}, ${zeroStatus}.`;
     }
   }
 
@@ -687,7 +690,7 @@
     // Every applicable check contributes to the verdict: on lowpass masks
     // both filters are checked, on highpass/bandpass masks the IIR alone.
     const pass = (fir ? fir.pass : true) && iir.pass;
-    badge.textContent = pass ? 'SPEC PASS' : 'SPEC FAIL';
+    badge.textContent = pass ? 'SAMPLED SPEC PASS' : 'SAMPLED SPEC FAIL';
     badge.className = 'badge ' + (pass ? 'badge-ok' : 'badge-fail');
     const fmtCheck = c => `${c.name}: ${Number.isFinite(c.measured) ? fmt(c.measured, 3) : 'inf'} vs ${c.spec} ${c.pass ? 'PASS' : 'FAIL'}`;
     badge.setAttribute('title', (fir ? 'FIR: ' + fir.checks.map(fmtCheck).join(' | ') + '   ' : '') +
@@ -704,7 +707,7 @@
     }
     lines.push(`IIR ${iir.pass ? 'PASS' : 'FAIL'}: ripple ${fmt(iir.measured.passbandRippleDb, 2)} dB, atten ${fmt(iir.measured.stopbandMaxDb, 1)} dB, ` +
       `transition ${fmt(iir.measured.worstTransitionWidth * state.sampleRate / 2, 0)} Hz.`);
-    $('specReadout').textContent = lines.join(' ');
+    $('specReadout').textContent = 'Sampled spec check with exact band edges, not continuous compliance. ' + lines.join(' ');
   }
 
   function redraw() {
@@ -1104,7 +1107,8 @@
     $('bookmarkBtn').addEventListener('click', () => {
       const hash = D.serializeConfigHash(currentHashConfig());
       const base = globalThis.location ? String(globalThis.location.href || '').split('#')[0] : '';
-      const url = base + '#' + hash;
+      const fromDisk = globalThis.location?.protocol === 'file:' || /^file:/i.test(base);
+      const url = (fromDisk ? '' : base) + '#' + hash;
       try {
         if (globalThis.history && globalThis.history.replaceState) {
           globalThis.history.replaceState(null, '', '#' + hash);
@@ -1115,7 +1119,8 @@
       const done = msg => { $('exportNote').textContent = msg; };
       if (globalThis.navigator && globalThis.navigator.clipboard && globalThis.navigator.clipboard.writeText) {
         Promise.resolve(globalThis.navigator.clipboard.writeText(url))
-          .then(() => done('Bookmark URL copied to clipboard (' + hash.length + ' chars).'))
+          .then(() => done(fromDisk ? 'Path-free bookmark hash copied. Append it to the hosted demo URL to share.' :
+            'Bookmark URL copied to clipboard (' + hash.length + ' chars).'))
           .catch(() => done('Bookmark URL set in the address bar.'));
       } else {
         done('Bookmark URL set in the address bar.');

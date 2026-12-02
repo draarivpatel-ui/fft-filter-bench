@@ -327,7 +327,9 @@ describe('Biquad design invariants', () => {
         assert.ok(s.stable, `${family} fc=${fc} unstable, max radius ${s.maxPoleRadius}`);
         assert.ok(s.jury, `${family} fc=${fc} fails Jury`);
         assert.ok(s.maxPoleRadius < 1, `${family} fc=${fc} radius ${s.maxPoleRadius}`);
-        assert.ok(s.minPhase, `${family} fc=${fc} zeros outside unit circle`);
+        assert.equal(s.minPhase, false, `${family} fc=${fc} has unit-circle zeros`);
+        assert.equal(s.zerosOutsideUnitCircle, 0, `${family} fc=${fc} zeros outside unit circle`);
+        assert.ok(s.zerosOnUnitCircle > 0, `${family} fc=${fc} has no unit-circle zeros`);
       }
     }
   });

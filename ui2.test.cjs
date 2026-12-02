@@ -54,7 +54,7 @@ test('spec badge shows a live combined verdict at the default spec', () => {
   const badge = h.get('specBadge');
   // The biquad cannot meet the strict mask, so the combined verdict is FAIL
   // even though the designed FIR passes.
-  assert.equal(badge.textContent, 'SPEC FAIL');
+  assert.equal(badge.textContent, 'SAMPLED SPEC FAIL');
   assert.equal(badge.getAttribute('class'), 'badge badge-fail');
   assert.match(badge.getAttribute('title'), /passbandRipple/);
   assert.match(badge.getAttribute('title'), /FIR: /);
@@ -65,7 +65,7 @@ test('spec badge passes when both filters meet the mask', () => {
   const h = bench();
   input(h, 'specAttenDb', '12');
   const badge = h.get('specBadge');
-  assert.equal(badge.textContent, 'SPEC PASS');
+  assert.equal(badge.textContent, 'SAMPLED SPEC PASS');
   assert.equal(badge.getAttribute('class'), 'badge badge-ok');
   assert.match(h.get('specReadout').textContent, /FIR PASS/);
   assert.match(h.get('specReadout').textContent, /IIR PASS/);
@@ -97,7 +97,7 @@ test('tightening the attenuation spec flips the badge to FAIL', () => {
   const h = bench();
   input(h, 'specAttenDb', '90');
   const badge = h.get('specBadge');
-  assert.equal(badge.textContent, 'SPEC FAIL');
+  assert.equal(badge.textContent, 'SAMPLED SPEC FAIL');
   assert.equal(badge.getAttribute('class'), 'badge badge-fail');
   assert.match(h.get('specReadout').textContent, /FIR FAIL/);
   h.dispose();
@@ -156,7 +156,7 @@ test('spec badge follows the IIR verdict when the family is not lowpass', () => 
   input(h, 'specEdge2Hz', '3000');
   input(h, 'specRippleDb', '6');
   input(h, 'specAttenDb', '10');
-  assert.equal(h.get('specBadge').textContent, 'SPEC PASS');
+  assert.equal(h.get('specBadge').textContent, 'SAMPLED SPEC PASS');
   h.dispose();
 });
 
@@ -457,6 +457,44 @@ test('bookmark button serializes state and copies a v2 hash URL', async () => {
   assert.match(h.copied[h.copied.length - 1], /sr=48000/);
   assert.match(h.get('exportNote').textContent, /Bookmark URL copied/);
   assert.match(h.sandbox.__FFTB__.state.lastExport, /^bookmark:v=2/);
+  h.dispose();
+});
+
+test('disk bookmarks copy only a path-free configuration hash', async () => {
+  const h = bench({ beforeBoot: ({ sandbox }) => {
+    sandbox.location = { protocol: 'file:', href: 'file:' + '///index.html', hash: '' };
+  } });
+  h.get('bookmarkBtn').click();
+  await new Promise(r => setImmediate(r));
+  assert.match(h.copied.at(-1), /^#v=2&/);
+  assert.ok(!h.copied.at(-1).includes('file:'));
+  assert.match(h.get('exportNote').textContent, /path-free/i);
+  h.dispose();
+});
+
+test('pole-zero readout identifies unit-circle zeros without claiming minimum phase', () => {
+  const h = bench();
+  assert.match(h.get('poleZeroNote').textContent, /on unit circle/);
+  assert.doesNotMatch(h.get('poleZeroNote').textContent, /minimum-phase/);
+  h.dispose();
+});
+
+test('spec badge identifies the verdict as sampled', () => {
+  const h = bench();
+  assert.match(h.get('specBadge').textContent, /SAMPLED SPEC/);
+  assert.match(h.get('specReadout').textContent, /exact band edges/i);
+  h.dispose();
+});
+
+test('IIR spec verdict catches a failure exactly at the stopband edge', () => {
+  const h = bench();
+  input(h, 'cutoff', '0.08');
+  input(h, 'specEdge1Hz', '1200');
+  input(h, 'specEdge2Hz', '6750');
+  input(h, 'specAttenDb', '11');
+  const check = h.sandbox.__FFTB__.data.specCheckIir;
+  assert.equal(check.checks.find(c => c.name === 'stopbandAttenuation').pass, false);
+  assert.ok(Math.abs(check.measured.stopbandMaxDb + 10.9740) < 0.0001);
   h.dispose();
 });
 

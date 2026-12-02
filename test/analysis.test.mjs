@@ -400,7 +400,7 @@ test('specMaskCheck measures a finite transition width for a real FIR', () => {
   const r = D.specMaskCheck({ freq: b.freq, mag: b.mag }, {
     passband: [0, 0.14], stopbands: [[0.4, 1]], rippleDb: 1, attenDb: 50, transitionWidth: 0.4,
     symmetryErrorMax: 1e-6
-  }, { symmetryError: D.firSymmetryError(h) });
+  }, { symmetryError: D.firSymmetryError(h), evaluateMagnitudeDb: f => D.linearToDb(D.firFrequencyResponse(h, D.PI * f).magnitude) });
   assert.equal(r.pass, true);
   assert.ok(r.measured.worstTransitionWidth < 0.4);
   assert.ok(r.measured.passbandRippleDb < 1);
@@ -453,6 +453,55 @@ test('specMaskCheck fails when a declared stopband holds no sweep points', () =>
   assert.equal(r2.checks.find(c => c.name === 'stopbandAttenuation').pass, false);
   const r3 = D.specMaskCheck(brickSweep(), { ...LP_SPEC, stopbands: [[0.7, 0.5]] });
   assert.equal(r3.checks.find(c => c.name === 'stopbandAttenuation').pass, false);
+});
+
+test('specMaskCheck fails if one of two declared stopbands is unsampled', () => {
+  const result = D.specMaskCheck({ freq: [0, 0.3, 0.4, 0.5, 0.7, 1], mag: [-65, 0, 0, 0, -65, -65] }, {
+    passband: [0.3, 0.5], stopbands: [[0.1, 0.15], [0.7, 1]], rippleDb: 1, attenDb: 50, transitionWidth: 1
+  });
+  assert.equal(result.pass, false);
+  assert.equal(result.checks.find(c => c.name === 'stopbandAttenuation').pass, false);
+});
+
+test('specMaskCheck requires both exact band edges without an evaluator', () => {
+  const result = D.specMaskCheck(brickSweep(), { ...LP_SPEC, stopbands: [[0.405, 1]] });
+  assert.equal(result.pass, false);
+  assert.equal(result.checks.find(c => c.name === 'stopbandAttenuation').pass, false);
+});
+
+test('specMaskCheck catches attenuation missed by the first stopband grid sample', () => {
+  const coeffs = D.butterworthLowpass(0.08);
+  const bode = D.biquadBode(coeffs, 512);
+  const result = D.specMaskCheck(bode, {
+    passband: [0, 0.05], stopbands: [[6750 / 24000, 1]], rippleDb: 1, attenDb: 11, transitionWidth: 1
+  }, { evaluateMagnitudeDb: f => D.linearToDb(D.biquadFrequencyResponse(coeffs, D.PI * f).magnitude) });
+  assert.equal(result.pass, false);
+  assert.equal(result.checks.find(c => c.name === 'stopbandAttenuation').pass, false);
+  close(result.measured.stopbandMaxDb, -10.9740, 0.0001);
+});
+
+test('specMaskCheck includes exact passband edges in the ripple measurement', () => {
+  const result = D.specMaskCheck(brickSweep(), { ...LP_SPEC, passband: [0, 0.195] }, {
+    evaluateMagnitudeDb: f => f === 0.195 ? -2 : -80
+  });
+  assert.equal(result.checks.find(c => c.name === 'passbandRipple').pass, false);
+  close(result.measured.passbandRippleDb, 1.6, 1e-9);
+});
+
+test('biquadStability distinguishes unit-circle zeros from strict minimum phase', () => {
+  const stability = D.biquadStability(D.butterworthLowpass(0.08));
+  assert.equal(stability.minPhase, false);
+  assert.equal(stability.zerosOnUnitCircle, 2);
+  assert.equal(stability.zerosOutsideUnitCircle, 0);
+});
+
+test('biquadStability classifies zeros inside and outside the unit circle', () => {
+  const inside = D.biquadStability({ b0: 1, b1: -1, b2: 0.25, a1: 0, a2: 0 });
+  assert.equal(inside.minPhase, true);
+  assert.equal(inside.zerosOnUnitCircle, 0);
+  const outside = D.biquadStability({ b0: 1, b1: -2.5, b2: 1.5625, a1: 0, a2: 0 });
+  assert.equal(outside.minPhase, false);
+  assert.equal(outside.zerosOutsideUnitCircle, 2);
 });
 
 test('specMaskCheck measures a transition when the edge is already below ripple', () => {

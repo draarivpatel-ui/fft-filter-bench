@@ -434,8 +434,12 @@ export function biquadStability(coeffs) {
   const jury = 1 + a1 + a2 > -EPS && 1 - a1 + a2 > -EPS && 1 - a2 > -EPS;
   const { poles, zeros } = biquadPoleZero(coeffs);
   const maxPoleRadius = Math.max(...poles.map(p => Math.hypot(p.real, p.imag)));
-  const minPhase = zeros.every(z => Math.hypot(z.real, z.imag) <= 1 + 1e-9);
-  return { stable: jury && maxPoleRadius < 1, jury, maxPoleRadius, minPhase, poles, zeros };
+  const radii = zeros.map(z => Math.hypot(z.real, z.imag));
+  const zerosOnUnitCircle = radii.filter(r => Math.abs(r - 1) <= 1e-9).length;
+  const zerosOutsideUnitCircle = radii.filter(r => r > 1 + 1e-9).length;
+  const minPhase = zeros.length === 2 && radii.every(r => r < 1 - 1e-9);
+  return { stable: jury && maxPoleRadius < 1, jury, maxPoleRadius, minPhase,
+    zerosOnUnitCircle, zerosOutsideUnitCircle, poles, zeros };
 }
 
 /**
@@ -1372,19 +1376,9 @@ function measureTransition(freq, mag, edgeFreq, rippleDb, attenDb, dir) {
   return { fPass, fStop, width: Number.isFinite(fStop) ? Math.abs(fStop - fPass) : Infinity };
 }
 
-/**
- * Verify a magnitude sweep against a target mask.
- *
- * sweep: { freq: 0..1 normalized (1 = Nyquist), mag: dB }
- * spec:  { passband: [lo, hi], stopbands: [[lo, hi], ...], rippleDb,
- *          attenDb, transitionWidth, symmetryErrorMax? }
- * extras:{ symmetryError } - measured linear-phase error for FIR taps.
- *
- * Returns { pass, checks: [{name, spec, measured, pass}...],
- *           measured: {...}, transitions: [...] }.
- */
+/** Sampled mask check; extras.evaluateMagnitudeDb evaluates missing exact edges on the sweep axis. */
 export function specMaskCheck(sweep, spec, extras = {}) {
-  const { freq, mag } = sweep;
+  let { freq, mag } = sweep;
   if (!freq || !mag || freq.length !== mag.length || freq.length < 2) {
     throw new RangeError('sweep must provide equal-length freq and mag arrays');
   }
@@ -1401,23 +1395,52 @@ export function specMaskCheck(sweep, spec, extras = {}) {
   for (const [v, name] of [[rippleSpec, 'rippleDb'], [attenSpec, 'attenDb'], [widthSpec, 'transitionWidth']]) {
     if (!Number.isFinite(v) || v < 0) throw new RangeError(`spec.${name} must be a finite nonnegative number`);
   }
-  // Every declared stopband must be well formed and must contain sweep
-  // points; otherwise attenuation is unverifiable and the check fails.
-  const sbValid = sbList.length > 0 &&
-    sbList.every(sb => Array.isArray(sb) && sb.length === 2 && sb[0] < sb[1]);
-  let pbMin = Infinity, pbMax = -Infinity, sbMax = -Infinity, sbPts = 0;
+  if (!Array.isArray(sbList)) throw new RangeError('spec.stopbands must be an array');
+  const validBand = band => Array.isArray(band) && band.length === 2 &&
+    band.every(Number.isFinite) && band[0] < band[1];
+  const samples = new Map();
   for (let i = 0; i < freq.length; i++) {
-    const f = freq[i], m = mag[i];
-    if (!Number.isFinite(m)) throw new RangeError(`sweep.mag[${i}] is not finite`);
-    if (f >= pb[0] - 1e-12 && f <= pb[1] + 1e-12) { pbMin = Math.min(pbMin, m); pbMax = Math.max(pbMax, m); }
-    for (const sb of sbList) {
-      if (f >= sb[0] - 1e-12 && f <= sb[1] + 1e-12) { sbMax = Math.max(sbMax, m); sbPts++; }
-    }
+    if (!Number.isFinite(mag[i])) throw new RangeError(`sweep.mag[${i}] is not finite`);
+    samples.set(freq[i], mag[i]);
   }
-  const sbUnverifiable = !sbValid || sbPts === 0;
-  const measuredRipple = pbMax > -Infinity ? pbMax - pbMin : Infinity;
+  const evaluate = extras.evaluateMagnitudeDb;
+  if (evaluate !== undefined && typeof evaluate !== 'function') throw new TypeError('evaluateMagnitudeDb must be a function');
+  if (evaluate) {
+    for (const band of [pb, ...sbList].filter(validBand)) {
+      for (const edge of band) {
+        if (samples.has(edge) || edge < freq[0] || edge > freq[freq.length - 1]) continue;
+        const value = evaluate(edge);
+        if (!Number.isFinite(value)) throw new RangeError('band edge magnitude must be finite');
+        samples.set(edge, value);
+      }
+    }
+    const points = [...samples].sort((a, b) => a[0] - b[0]);
+    freq = points.map(point => point[0]);
+    mag = points.map(point => point[1]);
+  }
+  const measureBand = range => {
+    const valid = validBand(range);
+    let minDb = Infinity, maxDb = -Infinity, sampleCount = 0;
+    if (valid) {
+      for (const [f, value] of samples) {
+        if (f >= range[0] && f <= range[1]) {
+          minDb = Math.min(minDb, value); maxDb = Math.max(maxDb, value); sampleCount++;
+        }
+      }
+    }
+    const edgesSampled = valid && range.every(edge => samples.has(edge));
+    return { range, sampleCount, edgesSampled, verified: sampleCount > 0 && edgesSampled, minDb, maxDb };
+  };
+  const passband = measureBand(pb);
+  const stopbands = sbList.map(measureBand);
+  const sbUnverifiable = stopbands.length === 0 || stopbands.some(band => !band.verified);
+  const pbMin = passband.minDb, pbMax = passband.maxDb;
+  const sbMax = sbUnverifiable ? Infinity : Math.max(...stopbands.map(band => band.maxDb));
+  const measuredRipple = passband.verified ? pbMax - pbMin : Infinity;
+  passband.pass = passband.verified && measuredRipple <= rippleSpec + 1e-9;
+  for (const band of stopbands) band.pass = band.verified && band.maxDb <= -attenSpec + 1e-9;
   const transitions = [];
-  for (const sb of sbList) {
+  for (const sb of sbList.filter(validBand)) {
     if (sb[0] >= pb[1]) {
       transitions.push({ edge: 'upper', ...measureTransition(freq, mag, pb[1], rippleSpec, attenSpec, +1) });
     }
@@ -1442,6 +1465,8 @@ export function specMaskCheck(sweep, spec, extras = {}) {
   const pass = checks.every(c => c.pass);
   return {
     pass,
+    sampled: true,
+    bands: { passband, stopbands },
     checks,
     transitions,
     measured: {
