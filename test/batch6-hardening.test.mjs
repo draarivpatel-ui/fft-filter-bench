@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 async function loadModule(rel) {
   const ns = await import(new URL(rel, import.meta.url));
@@ -20,4 +21,17 @@ test('batch6 csv escaping neutralizes hidden formula prefixes', () => {
   assert.equal(fn('\r=1').startsWith('"') && fn('\r=1').endsWith('"'), true, 'carriage return cell stays quoted');
   assert.equal(fn('-42'), '-42');
   assert.equal(cellValue(fn('  -42')).startsWith("'"), true);
+});
+
+test('batch6 index enforces a strict offline content security policy', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] || '';
+  assert.ok(csp, 'index.html carries a CSP meta policy');
+  for (const directive of [
+    "default-src 'self'", "script-src 'self'", "style-src 'self'", "connect-src 'none'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'none'"
+  ]) {
+    assert.ok(csp.includes(directive), `missing ${directive}`);
+  }
+  assert.ok(!csp.includes('unsafe-inline'), 'CSP must not allow inline script or style');
 });
