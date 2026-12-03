@@ -41,3 +41,37 @@ test('batch6 browser audit uses portable Playwright Chromium, not system Chrome'
   assert.ok(!/channel:\s*['"]chrome['"]/.test(src), 'audit must not require /opt/google/chrome');
   assert.ok(/chromium\.launch\(\{/.test(src), 'audit still launches Chromium');
 });
+
+test('batch6 documented verification counts match the declared test files', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const files = [...pkg.scripts.test.matchAll(/(?:^|\s)([\w./-]+\.test\.(?:mjs|cjs|js))(?=\s|$)/g)]
+    .map((match) => match[1]);
+  assert.equal(new Set(files).size, files.length, 'test command must not repeat a file');
+  const counts = new Map(files.map((file) => {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    return [file, (source.match(/^\s*test\s*\(/gm) || []).length];
+  }));
+  const count = (file) => counts.get(file);
+  const domCount = count('ui.test.cjs') + count('ui2.test.cjs') + count('ui3.test.cjs');
+  const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
+  assert.equal(total, 360);
+
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const devpost = readFileSync(new URL('../DEVPOST_UPGRADE.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes(`**${total} tests passed, 0 failed, 0 skipped**`), 'README total matches the declared suite');
+  assert.ok(devpost.includes(`**${total} passed, 0 failed, 0 skipped.**`), 'Devpost total matches the declared suite');
+
+  const rows = [
+    ['Original engine checks', count('test/dsp.test.mjs')],
+    ['Deepened invariant checks', count('test/invariants.test.mjs')],
+    ['Extended edge-case checks', count('test/extended.test.mjs')],
+    ['Analysis, root, hash and exporter checks', count('test/analysis.test.mjs')],
+    ['L510 numerical hardening checks', count('test/l510-revamp.test.mjs')],
+    ['DOM and controller checks', domCount],
+    ['Batch 6 hardening checks', count('test/batch6-hardening.test.mjs')]
+  ];
+  for (const [label, value] of rows) {
+    assert.ok(devpost.includes(`| ${label} | ${value} tests |`), `${label} row matches the declared suite`);
+  }
+  assert.ok(devpost.includes(`| Test files | ${files.length} |`), 'test-file count matches the declared suite');
+});

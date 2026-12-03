@@ -57,17 +57,17 @@ which runs:
 node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
 ```
 
-**347 passed, 0 failed, 0 skipped.**
+**360 passed, 0 failed, 0 skipped.**
 
 | Verification | Observed result |
 | --- | --- |
 | Original engine checks | 37 tests |
 | Deepened invariant checks | 56 tests |
 | Extended edge-case checks | 63 tests |
-| Analysis, root, hash and exporter checks | 101 tests |
+| Analysis, root, hash and exporter checks | 107 tests |
 | L510 numerical hardening checks | 7 tests |
-| DOM and controller checks | 82 tests |
-| Batch 6 hardening checks | 1 test |
+| DOM and controller checks | 86 tests |
+| Batch 6 hardening checks | 4 tests |
 | Test files | 9 |
 | Browser bundle exports | 97 |
 | Bode sweep points in the workbench | 512 |

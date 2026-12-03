@@ -65,7 +65,7 @@ Equivalent exact command:
 node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
 ```
 
-**359 tests passed, 0 failed, 0 skipped** across the engine, invariant, edge-case, analysis, numerical-hardening, security-hardening and deterministic DOM suites.
+**360 tests passed, 0 failed, 0 skipped** across the engine, invariant, edge-case, analysis, numerical-hardening, security-hardening and deterministic DOM suites.
 
 Coverage includes Parseval energy at five transform sizes, IFFT round trips up to N=2048, FFT linearity and circular-shift phase, conjugate symmetry, window symmetry, FIR unity DC gain and linear phase, Butterworth -3.0103 dB at cutoff, Chebyshev ripple depth across five ripple values, highpass and bandpass endpoint gains, Jury stability across all four families and seven cutoffs, pole-zero polynomial residuals, analytic group delay versus central finite differences, matched-cutoff rolloff, exporter round trips, WAV header validity and SVG finiteness. The analysis suite adds companion-QR root solving across tap counts and windows (including dropped-root accounting), backward-error certification, unwrapped-phase continuity, spec-mask pass/fail boundaries, SHA-256 fingerprints, hash round trips, the Q2.30 header and the self-test battery itself.
 
