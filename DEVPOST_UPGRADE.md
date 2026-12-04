@@ -54,10 +54,10 @@ npm test
 which runs:
 
 ```sh
-node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
+node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs test/judge-demo.test.cjs
 ```
 
-**364 passed, 0 failed, 0 skipped.** The count was reproduced on December 4, 2026 on Node v26.8.1.
+**376 passed, 0 failed, 0 skipped.** The count was reproduced on December 4, 2026 on Node v26.8.1.
 
 | Verification | Observed result |
 | --- | --- |
@@ -68,7 +68,8 @@ node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test
 | L510 numerical hardening checks | 7 tests |
 | DOM and controller checks | 90 tests |
 | Batch 6 hardening checks | 4 tests |
-| Test files | 9 |
+| Judge demo checks | 12 tests |
+| Test files | 10 |
 | Browser bundle exports | 97 |
 | Bode sweep points in the workbench | 512 |
 | WAV export length for 2,048 samples | 4,140 bytes |

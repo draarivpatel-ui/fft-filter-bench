@@ -279,6 +279,43 @@ async function auditViewport(browser, width, height) {
   note = await page.textContent('#audNote');
   check(`${tag} audition stops`, /Stopped/.test(note), note.slice(0, 40));
 
+  // Judge demo: the full thirty second run at the desktop size, and a start
+  // that hands control back at the phone size. The card must agree with the
+  // live spec badge it drives.
+  const proof = () => page.evaluate(() => ({
+    button: document.getElementById('judgeRun').textContent,
+    status: document.getElementById('judgeStatus').textContent,
+    verdict: document.getElementById('judgeVerdict').textContent,
+    badge: document.getElementById('specBadge').textContent,
+    live: document.getElementById('judgeProof').getAttribute('aria-live'),
+    window: document.getElementById('windowSelect').value,
+    atten: document.getElementById('specAttenDb').value,
+    tiles: [...document.querySelectorAll('#judgeTiles > div')].map(tile => [
+      tile.querySelector('dt').textContent, tile.querySelector('dd').textContent]),
+  }));
+  const judgeStatus = prefix => page.waitForFunction(
+    start => document.getElementById('judgeStatus').textContent.startsWith(start), prefix, { timeout: 15000 });
+  await page.click('#judgeRun');
+  await judgeStatus('Experiment 1 of 3');
+  let view = await proof();
+  check(`${tag} judge demo opens on experiment 1`, view.button === 'Stop demo' && view.live === 'polite' && view.tiles.length === 5, view.status);
+  if (width >= 1000) {
+    await judgeStatus('Experiment 2 of 3');
+    view = await proof();
+    check(`${tag} judge demo shows the window trade-off`, view.window === 'blackman' && view.atten === '40' && view.tiles.length === 4, view.verdict.trim());
+    await judgeStatus('Experiment 3 of 3');
+    view = await proof();
+    check(`${tag} judge demo card agrees with the live spec badge`, view.atten === '60' && view.verdict === view.badge && /FAIL/.test(view.badge),
+      `"${view.verdict}" against "${view.badge}"`);
+    await judgeStatus('3 experiments replayed');
+    view = await proof();
+    check(`${tag} judge demo ends on the summary`, view.button === 'Run 30s Judge Demo' && view.tiles.length === 3, view.verdict.trim());
+  } else {
+    await page.click('#resetBtn');
+    view = await proof();
+    check(`${tag} judge demo hands control back`, view.button === 'Run 30s Judge Demo' && /Demo stopped before the summary/.test(view.status), view.status);
+  }
+
   // Horizontal overflow.
   const overflow = await page.evaluate(() =>
     Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth);
@@ -307,6 +344,26 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   } catch (e) {
     check(`${w}x${h} fatal`, false, String(e).slice(0, 200));
   }
+}
+
+// First-screen positions for the write-up, measured on a fresh page at rest.
+for (const [w, h] of [[1440, 900], [1366, 768], [390, 844]]) {
+  const context = await browser.newContext({ viewport: { width: w, height: h } });
+  const page = await context.newPage();
+  await page.goto(pageUrl, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__FFTB__ && window.__FFTB__.data && window.__FFTB__.data.firBode);
+  const boxes = await page.evaluate(() => {
+    const span = selector => {
+      const r = document.querySelector(selector).getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    };
+    return { judge: span('#judgeRun'), listen: span('.audition-panel'), proof: span('#judgeProof'), height: innerHeight };
+  });
+  const text = box => `${box.top} to ${box.bottom} px`;
+  check(`${w}x${h} judge button and listen bar sit inside the first screen`,
+    [boxes.judge, boxes.listen].every(box => box.bottom <= boxes.height),
+    `button ${text(boxes.judge)}, proof card ${text(boxes.proof)}, listen bar ${text(boxes.listen)} of ${boxes.height} px`);
+  await context.close();
 }
 await browser.close();
 

@@ -101,7 +101,8 @@ There is no build step to run, no package to install and no server.
 
 ## Accomplishments
 
-- 364 Node tests pass with 0 failures.
+- 376 Node tests pass with 0 failures.
+- A one-click **Run 30s Judge Demo** replays three experiments on the live engine and ends on a verdict the workbench's own spec badge repeats. With the mask tightened to 60 dB, one of four designs passes, and the card says so.
 - The in-page battery passes 13 of 13 checks in the browser, among them an
   FFT/IFFT round trip, Parseval's theorem, Butterworth at -3.0103 dB at cutoff,
   FIR unity DC gain and linear phase, pole stability for every filter family,
@@ -138,19 +139,20 @@ Reproduced on December 4, 2026 on Node v26.8.1 and in headless Chrome.
 
 | Check | Result | How |
 | --- | --- | --- |
-| Node test suite | 364 pass, 0 fail, 0 skipped | `npm test` |
+| Node test suite | 376 pass, 0 fail, 0 skipped | `npm test` |
 | In-page self-test battery | 13 of 13 pass | **Run self-tests** in the workbench |
 | Functions in the browser engine bundle | 97 | `src/dsp.cjs` |
 | Local exports exercised by the controller tests | 11 | `ui.test.cjs`, `ui2.test.cjs` |
-| Listen bar position at 1440x900 and 1366x768 | 291 to 384 px, all buttons in the first screen | Headless Chrome |
-| Listen bar position at 390x844 | 375 to 626 px of an 844 px screen | Headless Chrome |
+| Judge button and listen bar at 1440x900 and 1366x768 | button 100 to 138 px, listen bar 432 to 525 px, both in the first screen | Headless Chrome |
+| Judge button and listen bar at 390x844 | button 418 to 456 px, listen bar 585 to 836 px of an 844 px screen | Headless Chrome |
 | Listen controls through real pointer clicks | 5 of 5 answer correctly at each of 3 sizes | Headless Chrome |
+| Judge demo playback | 3 experiments and the summary at 1440x900, control handed back at 390x844, card verdict equal to the live spec badge | Headless Chrome |
 | Console errors, external requests, horizontal overflow | 0, 0 and 0 px at 1440x900, 1366x768 and 390x844 | Headless Chrome |
 
 The Node suite uses a deterministic DOM and Canvas adapter for the page, not a
 real browser. The browser rows were measured with a dependency-free script.
 
-The repository also ships a Playwright audit, `npm run audit`, with 58 checks.
+The repository also ships a Playwright audit, `npm run audit`, with 67 checks.
 It was not run for this revision, because the Chromium build it needs was not
 installed on the machine that made the December 4, 2026 change.
 
@@ -175,17 +177,21 @@ FAIL case of the verifier.
 ## Judge demo
 
 1. Open <https://aariv.xyz/fft-filter-bench/>. The first screen shows the
-   problem statement, the status cards with **STABLE**, and the listen bar.
-2. Press **Play dry**, then **Play filtered**. The status line under the bar
+   problem statement, the judge demo button and proof card, the status cards
+   with **STABLE**, and the listen bar.
+2. Press **Run 30s Judge Demo** and wait thirty seconds. The card reports the
+   gain at each tone, the same FIR under three windows, and a 60 dB mask, and
+   its last verdict matches the spec badge in the controls.
+3. Press **Play dry**, then **Play filtered**. The status line under the bar
    reads `Playing dry` and then `Playing iir`, and the pressed mark moves to
    the button that is sounding. Press **Stop**.
-3. Drag **Cutoff fc**. The waveform, the spectrum, the Bode response and the
+4. Drag **Cutoff fc**. The waveform, the spectrum, the Bode response and the
    pole markers move together.
-4. Switch the Bode view to **Group delay** and probe with the arrow keys.
+5. Switch the Bode view to **Group delay** and probe with the arrow keys.
    Enter pins the probe and Escape releases it.
-5. Choose **Synthetic preset: wideband noise** to see Chebyshev passband
+6. Choose **Synthetic preset: wideband noise** to see Chebyshev passband
    ripple, then **Synthetic preset: two-tone isolation** for the bandpass.
-6. Press **JSON snapshot** and **WAV: filtered** to take the exact experiment
+7. Press **JSON snapshot** and **WAV: filtered** to take the exact experiment
    away.
 
 ## Links

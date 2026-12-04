@@ -198,6 +198,19 @@
     </aside>
 
     <section class="stage" aria-label="Analysis plots and diagnostics">
+      <section class="panel judge-panel" aria-labelledby="judgeTitle">
+        <div class="judge-lead">
+          <h2 id="judgeTitle">Judge demo in three experiments</h2>
+          <button id="judgeRun" class="btn btn-primary" type="button" aria-controls="judgeProof">Run 30s Judge Demo</button>
+        </div>
+        <div id="judgeProof" class="proof-card" aria-live="polite">
+          <p id="judgeStatus" class="proof-status">Run the demo to replay three experiments on the local DSP engine. Every number in this card is computed when it appears.</p>
+          <div id="judgeBody" hidden>
+            <p id="judgeVerdict" class="proof-verdict"></p>
+            <dl id="judgeTiles" class="proof-tiles"></dl>
+          </div>
+        </div>
+      </section>
       <div class="panel status-panel">
         <div class="stat-grid" aria-label="Live diagnostics">
           <div class="stat"><span class="stat-label">Stability</span><strong id="statStability">--</strong></div>

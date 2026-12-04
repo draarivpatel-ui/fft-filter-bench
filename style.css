@@ -137,6 +137,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   .stage { order: 1; }
   .controls-panel { order: 2; }
   .stage > .audition-panel { order: -1; }
+  .stage > .judge-panel { order: -2; }
 }
 .status-panel { padding: 14px 16px; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
@@ -155,6 +156,16 @@ svg#poleZeroSvg, svg#firZeroSvg { max-width: 420px; margin: 0 auto; }
 .pz-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pz-mult { font: 700 10px ui-monospace, Menlo, Consolas, monospace; fill: var(--text); }
 .spec-verdict { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+/* Judge demo: one button and a live proof card above the diagnostics. */
+.judge-panel { padding: 14px 16px; }
+.judge-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 10px; }
+.proof-card { padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; }
+.proof-status { font-size: 0.85rem; }
+.proof-verdict { margin-top: 6px; font-size: 1.3rem; font-weight: 700; line-height: 1.2; color: var(--fir); }
+.proof-verdict.fail { color: var(--warn); }
+.proof-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 16px; margin: 12px 0 0; }
+.proof-tiles dt { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.proof-tiles dd { margin: 3px 0 0; font: 600 0.98rem/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 .badge-ok { background: var(--fir); border-color: var(--fir); color: var(--status-ink); font-weight: 700; }
 .badge-fail { background: var(--warn); border-color: var(--warn); color: var(--status-ink); font-weight: 700; }
 .audition-panel, .selftest-panel { padding: 14px 16px; }
@@ -211,7 +222,7 @@ td:last-child { font-family: ui-monospace, Menlo, Consolas, monospace; }
   }
   body { background: #ffffff; color: var(--text); font-size: 11px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .topbar { padding: 0 0 8px; background: #ffffff; border-bottom: 2px solid var(--text); }
-  .topbar-actions, .controls-panel, .help-panel, .audition-panel, .selftest-panel, .export-panel, .seg-row, .footer { display: none !important; }
+  .topbar-actions, .controls-panel, .help-panel, .audition-panel, .selftest-panel, .export-panel, .seg-row, .footer, .judge-panel { display: none !important; }
   .layout { display: block; padding: 10mm 0 0; }
   .stage { display: block; }
   .panel { border: 1px solid var(--border); border-radius: 4px; box-shadow: none; margin: 0 0 6mm; break-inside: avoid; }

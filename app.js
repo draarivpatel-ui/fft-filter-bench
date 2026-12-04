@@ -1044,6 +1044,193 @@
     }
   }
 
+  /* ------------------------------ Judge demo ------------------------------ */
+  // Three experiments of ten seconds each, replayed on the live engine. The
+  // constants below are settings the demo types into the workbench. Every
+  // number the proof card shows is computed by the engine from those settings
+  // when the demo starts.
+  const JUDGE_MASK = Object.freeze({ edge1Hz: 2000, edge2Hz: 9000, rippleDb: 1.5, attenDb: 40, strictAttenDb: 60, symmetryErr: 0.001 });
+  const JUDGE_WINDOWS = Object.freeze(['rectangular', 'hamming', 'blackman']);
+  const JUDGE_WINDOW_LABELS = Object.freeze({ rectangular: 'Rectangular', hamming: 'Hamming', blackman: 'Blackman' });
+  const JUDGE_SHOWN_WINDOW = 'blackman';
+  const JUDGE_PHASE_MS = 10000;
+
+  function judgePhaseIndexAt(elapsedMs, count) {
+    if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
+    return Math.min(count - 1, Math.floor(elapsedMs / JUDGE_PHASE_MS));
+  }
+
+  function buildJudgeScript() {
+    const p = PRESETS.voiceBand;
+    const fs = p.sampleRate, nyq = fs / 2;
+    const coeffs = D.designFilter({ family: p.family, fc: p.fc, rippleDb: p.rippleDb });
+    const gainDb = toneHz => D.linearToDb(D.biquadFrequencyResponse(coeffs, D.TAU * toneHz / fs).magnitude);
+    const stability = D.biquadStability(coeffs);
+    const db = (value, digits = 2) => Number.isFinite(value) ? value.toFixed(digits) + ' dB' : 'not measured';
+    const hz = value => Number.isFinite(value) ? Math.round(value) + ' Hz' : 'not measured';
+    const verdict = pass => pass ? 'PASS' : 'FAIL';
+    const tones = [['Tone A', p.tone1Hz], ['Tone B', p.tone2Hz]].map(([name, freq]) => ({ name, hz: freq, gainDb: gainDb(freq) }));
+    const rejectionDb = tones[0].gainDb - tones[1].gainDb;
+    const groupDelayDc = D.biquadFrequencyResponse(coeffs, 0).groupDelay;
+    const mask = attenDb => ({
+      passband: [0, JUDGE_MASK.edge1Hz / nyq], stopbands: [[JUDGE_MASK.edge2Hz / nyq, 1]],
+      rippleDb: JUDGE_MASK.rippleDb, attenDb, transitionWidth: (JUDGE_MASK.edge2Hz - JUDGE_MASK.edge1Hz) / nyq
+    });
+    const windowCheck = (attenDb, window) => {
+      const fir = D.designFirLowpass({ taps: p.firTaps, fc: p.fc, window });
+      const sweep = D.firBode(fir.coefficients, 512);
+      const check = D.specMaskCheck({ freq: sweep.freq, mag: sweep.mag },
+        { ...mask(attenDb), symmetryErrorMax: JUDGE_MASK.symmetryErr },
+        { symmetryError: D.firSymmetryError(fir.coefficients),
+          evaluateMagnitudeDb: f => D.linearToDb(D.firFrequencyResponse(fir.coefficients, Math.PI * f).magnitude) });
+      return { window, pass: check.pass, stopbandMaxDb: check.measured.stopbandMaxDb,
+        transitionHz: check.measured.worstTransitionWidth * nyq };
+    };
+    const iirCheck = attenDb => {
+      const sweep = D.biquadBode(coeffs, 512);
+      const check = D.specMaskCheck({ freq: sweep.freq, mag: sweep.mag }, mask(attenDb),
+        { evaluateMagnitudeDb: f => D.linearToDb(D.biquadFrequencyResponse(coeffs, Math.PI * f).magnitude) });
+      return { pass: check.pass, stopbandMaxDb: check.measured.stopbandMaxDb,
+        transitionHz: check.measured.worstTransitionWidth * nyq };
+    };
+    const result = check => `${db(check.stopbandMaxDb, 1)}, ${hz(check.transitionHz)}, ${verdict(check.pass)}`;
+    const windowTile = check => [`${JUDGE_WINDOW_LABELS[check.window]} ${p.firTaps}-tap FIR stopband, transition, verdict`, result(check)];
+    const maskTile = attenDb => ['Target mask', `passband to ${hz(JUDGE_MASK.edge1Hz)}, stopband from ${hz(JUDGE_MASK.edge2Hz)}, ${attenDb} dB`];
+    const windows = JUDGE_WINDOWS.map(name => windowCheck(JUDGE_MASK.attenDb, name));
+    const strictWindows = JUDGE_WINDOWS.map(name => windowCheck(JUDGE_MASK.strictAttenDb, name));
+    const strictIir = iirCheck(JUDGE_MASK.strictAttenDb);
+    const passing = windows.filter(check => check.pass).length;
+    // Same rule as the spec badge: every filter the mask applies to must pass.
+    const shown = strictWindows.find(check => check.window === JUDGE_SHOWN_WINDOW);
+    const strictPass = (shown ? shown.pass : true) && strictIir.pass;
+    const passingStrict = strictWindows.filter(check => check.pass).length + (strictIir.pass ? 1 : 0);
+    const deepest = windows.reduce((best, check) => check.stopbandMaxDb < best.stopbandMaxDb ? check : best, windows[0]);
+    const voice = { preset: 'voiceBand' };
+    const tuned = { preset: 'voiceBand', window: JUDGE_SHOWN_WINDOW, attenDb: JUDGE_MASK.attenDb };
+    const phases = [
+      { title: 'Reject the interferer', setup: voice,
+        view: {
+          status: 'Experiment 1 of 3. Reject the interferer.',
+          verdict: `Tone B rejected by ${rejectionDb.toFixed(1)} dB`,
+          risk: false,
+          tiles: [
+            [`Gain at tone A (${hz(tones[0].hz)})`, db(tones[0].gainDb)],
+            [`Gain at tone B (${hz(tones[1].hz)})`, db(tones[1].gainDb)],
+            ['Lowpass cutoff', hz(p.fc * fs)],
+            ['Group delay at DC', groupDelayDc.toFixed(2) + ' samples'],
+            ['Biquad stability', `${stability.stable ? 'Stable' : 'Unstable'}, max pole radius ${stability.maxPoleRadius.toFixed(5)}`]
+          ]
+        } },
+      { title: 'Windows trade width for depth', setup: tuned,
+        view: {
+          status: 'Experiment 2 of 3. Windows trade width for depth.',
+          verdict: `${passing} of ${windows.length} windows meet the ${JUDGE_MASK.attenDb} dB mask`,
+          risk: passing < windows.length,
+          tiles: [maskTile(JUDGE_MASK.attenDb), ...windows.map(windowTile)]
+        } },
+      { title: 'The verifier reports a failure', setup: { ...tuned, attenDb: JUDGE_MASK.strictAttenDb },
+        view: {
+          status: 'Experiment 3 of 3. The verifier reports a failure.',
+          verdict: strictPass ? 'SAMPLED SPEC PASS' : 'SAMPLED SPEC FAIL',
+          risk: !strictPass,
+          tiles: [maskTile(JUDGE_MASK.strictAttenDb),
+            [`Biquad stopband, transition, verdict`, result(strictIir)],
+            ...strictWindows.map(windowTile)]
+        } }
+    ];
+    return {
+      phaseMs: JUDGE_PHASE_MS,
+      totalMs: JUDGE_PHASE_MS * phases.length,
+      phases,
+      summary: {
+        status: `${phases.length} experiments replayed in ${JUDGE_PHASE_MS * phases.length / 1000} s on the local DSP engine.`,
+        verdict: `${passingStrict} of ${strictWindows.length + 1} designs meet the ${JUDGE_MASK.strictAttenDb} dB mask`,
+        risk: passingStrict < strictWindows.length + 1,
+        tiles: [
+          ['Tone B rejection at the voice-band cutoff', rejectionDb.toFixed(1) + ' dB'],
+          ['Deepest FIR stopband of the three windows', `${JUDGE_WINDOW_LABELS[deepest.window]}, ${db(deepest.stopbandMaxDb, 1)}`],
+          ['Designs meeting the strict mask', `${passingStrict} of ${strictWindows.length + 1}`]
+        ]
+      },
+      tones, windows, strictWindows, strictIir, rejectionDb, stability, groupDelayDc
+    };
+  }
+
+  let judgeRun = null;
+
+  function renderJudge(view) {
+    $('judgeStatus').textContent = view.status;
+    $('judgeVerdict').textContent = view.verdict;
+    $('judgeVerdict').classList.toggle('fail', view.risk === true);
+    $('judgeBody').hidden = false;
+    const tiles = $('judgeTiles');
+    tiles.textContent = '';
+    for (const [term, value] of view.tiles) {
+      const tile = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = term;
+      dd.textContent = value;
+      tile.appendChild(dt);
+      tile.appendChild(dd);
+      tiles.appendChild(tile);
+    }
+  }
+
+  function stopJudge() {
+    if (!judgeRun) return;
+    clearInterval(judgeRun.timer);
+    judgeRun = null;
+    $('judgeRun').textContent = 'Run 30s Judge Demo';
+    $('judgeStatus').textContent = 'Demo stopped before the summary. The workbench now follows your inputs.';
+  }
+
+  function applyJudgeSetup(setup) {
+    applyPreset(setup.preset);
+    let tuned = false;
+    if (setup.window) { $('windowSelect').value = setup.window; tuned = true; }
+    if (setup.attenDb) {
+      $('specEdge1Hz').value = String(JUDGE_MASK.edge1Hz);
+      $('specEdge2Hz').value = String(JUDGE_MASK.edge2Hz);
+      $('specRippleDb').value = String(JUDGE_MASK.rippleDb);
+      $('specAttenDb').value = String(setup.attenDb);
+      tuned = true;
+    }
+    if (tuned) {
+      state.preset = 'custom';
+      $('presetSelect').value = 'custom';
+      $('presetNote').textContent = 'Judge demo settings on the synthetic voice-band stimulus.';
+    }
+    readControls(); syncControlLabels(); recompute();
+  }
+
+  function runJudge() {
+    if (judgeRun) {
+      stopJudge();
+      return;
+    }
+    const script = buildJudgeScript();
+    $('judgeRun').textContent = 'Stop demo';
+    const started = performance.now();
+    const tick = () => {
+      const elapsed = performance.now() - started;
+      const index = judgePhaseIndexAt(elapsed, script.phases.length);
+      if (index !== judgeRun.shown) {
+        judgeRun.shown = index;
+        applyJudgeSetup(script.phases[index].setup);
+        renderJudge(script.phases[index].view);
+      }
+      if (elapsed >= script.totalMs) {
+        clearInterval(judgeRun.timer);
+        judgeRun = null;
+        $('judgeRun').textContent = 'Run 30s Judge Demo';
+        renderJudge(script.summary);
+      }
+    };
+    judgeRun = { timer: setInterval(tick, 200), shown: -1 };
+    tick();
+  }
+
   /* ------------------------------ Self-tests ------------------------------ */
   function runSelfTestPanel() {
     const list = $('selfTestList');
@@ -1065,6 +1252,7 @@
   /* ------------------------------ Bindings -------------------------------- */
   function bindControls() {
     const onChange = ev => {
+      stopJudge();
       if (ev.target.id !== 'presetSelect') {
         const custom = $('presetSelect');
         state.preset = 'custom';
@@ -1082,6 +1270,7 @@
       $(id).addEventListener('change', onChange);
     }
     $('presetSelect').addEventListener('change', ev => {
+      stopJudge();
       const name = ev.target.value;
       if (name === 'custom') {
         state.preset = 'custom';
@@ -1089,7 +1278,7 @@
         recompute();
       } else applyPreset(name);
     });
-    $('resetBtn').addEventListener('click', () => { $('presetSelect').value = 'voiceBand'; applyPreset('voiceBand'); });
+    $('resetBtn').addEventListener('click', () => { stopJudge(); $('presetSelect').value = 'voiceBand'; applyPreset('voiceBand'); });
     $('randomBtn').addEventListener('click', () => {
       $('seedInput').value = String(Math.floor(Math.random() * 4294967295));
       onChange({ target: { id: 'seedInput' } });
@@ -1158,6 +1347,7 @@
       }
     });
     $('selfTestBtn').addEventListener('click', runSelfTestPanel);
+    $('judgeRun').addEventListener('click', runJudge);
     $('themeToggle').addEventListener('click', () => {
       const dark = document.documentElement.getAttribute('data-theme') === 'dark';
       document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
@@ -1191,7 +1381,8 @@
       get state() { return state; },
       recompute, redraw,
       get data() { return state.data; },
-      get engine() { return D; }
+      get engine() { return D; },
+      judge: { buildScript: buildJudgeScript, phaseIndexAt: judgePhaseIndexAt, run: runJudge, stop: stopJudge, mask: JUDGE_MASK }
     };
   }
 
