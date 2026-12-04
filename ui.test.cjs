@@ -329,12 +329,16 @@ test('export buttons are disabled while an error is visible and re-enabled after
   h.dispose();
 });
 
-test('no external script sources, no remote URLs and no duplicate IDs in the page', () => {
+test('no external script sources, only canonical social URLs and no duplicate IDs in the page', () => {
   const h = bench();
   const scripts = h.document.querySelectorAll('script[src]');
   assert.equal(scripts.length, 2);
   for (const s of scripts) assert.match(s.getAttribute('src'), /^(src\/dsp\.cjs|app\.js)$/);
-  assert.doesNotMatch(h.html, /https?:\/\//);
+  const urls = [...h.html.matchAll(/https?:\/\/[^\s"'<>]+/g)].map((match) => match[0]);
+  assert.deepEqual([...new Set(urls)].sort(), [
+    'https://aariv.xyz/fft-filter-bench/',
+    'https://aariv.xyz/fft-filter-bench/docs/og-preview.png',
+  ]);
   const ids = h.document.querySelectorAll('[id]').map(n => n.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(h.errors, []);
