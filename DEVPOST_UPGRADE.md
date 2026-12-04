@@ -8,7 +8,7 @@ A filter is usually judged from one graph. Magnitude alone hides the delay, the 
 
 FFT Filter Bench is an offline browser workbench. A seeded synthetic benchmark stimulus feeds both an IIR biquad and an FIR windowed-sinc filter. Four clearly labeled synthetic presets cover voice-band cleanup, an anti-alias transition band, two-tone isolation and wideband noise.
 
-The page draws source and filtered waveforms, windowed FFT magnitude spectra, selectable Bode magnitude / phase / group delay, the FIR impulse response and an SVG pole-zero plane. Live readouts show stability, maximum pole radius, gain at cutoff, DC group delay, input and output RMS, Parseval relative error and finite-sample status.
+The page draws source and filtered waveforms, windowed FFT magnitude spectra, selectable Bode magnitude / phase / group delay, the FIR impulse response and frequency response, two SVG z-planes (the biquad pole-zero plane and the FIR zero plane) and a spec-mask verifier drawn over the measured response. Live readouts show stability, maximum pole radius, gain at cutoff, DC group delay, input and output RMS, Parseval relative error and finite-sample status.
 
 Four synthetic presets and every control recompute the whole experiment synchronously. Pointer and keyboard probes expose exact numerical values at any sample, bin, frequency or tap. Eleven exports are generated locally: a schema-v2 JSON snapshot, coefficient CSV, Bode CSV, spectrum CSV, a biquad C header, an embedded coefficient header, a Python/SciPy snippet, SHA-256-fingerprinted JSON and CSV reports, and 16-bit PCM WAV files of the input and the filtered output.
 
@@ -40,7 +40,7 @@ On the controller side, deriving the canvas aspect ratio from `canvas.width` and
 - All four filter families are stable across seven cutoffs, with Jury checks passing and every pole inside the unit circle.
 - Analytic group delay agrees with a central finite difference of phase to 2e-5 samples and remains positive across the lowpass passband.
 - Parseval energy holds to 1e-8 relative error at transform sizes from 2 to 1024, and to 8.305e-13 on the 65,536-point timing benchmark.
-- Seven local exports are verified finite, correctly named and structurally valid, including a RIFF/WAVE header with clipped PCM.
+- Eleven local exports are exercised by the controller tests: seven in one test for finite content and correct file names, and the embedded coefficient header, the Python/SciPy snippet and the two fingerprinted reports in their own tests, including a RIFF/WAVE header with clipped PCM.
 - Every shipped synthetic preset runs with all-finite samples and zero console errors in the DOM harness.
 
 ## Verification numbers
@@ -57,7 +57,7 @@ which runs:
 node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
 ```
 
-**360 passed, 0 failed, 0 skipped.**
+**364 passed, 0 failed, 0 skipped.** The count was reproduced on December 4, 2026 on Node v26.8.1.
 
 | Verification | Observed result |
 | --- | --- |
@@ -66,7 +66,7 @@ node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test
 | Extended edge-case checks | 63 tests |
 | Analysis, root, hash and exporter checks | 107 tests |
 | L510 numerical hardening checks | 7 tests |
-| DOM and controller checks | 86 tests |
+| DOM and controller checks | 90 tests |
 | Batch 6 hardening checks | 4 tests |
 | Test files | 9 |
 | Browser bundle exports | 97 |
@@ -84,4 +84,4 @@ Equiripple and least-squares FIR design, higher-order cascaded biquads with stab
 
 ## Judge demo
 
-Open `index.html`, choose **Synthetic preset: voice-band cleanup**, then drag the cutoff slider and watch the spectrum, Bode magnitude and pole-zero markers move together. Switch the Bode view to group delay and probe near Nyquist with the arrow keys. Choose **Synthetic preset: wideband noise** to see Chebyshev ripple, then export the JSON snapshot and the filtered WAV to take the exact experiment away.
+Open `index.html`, choose **Synthetic preset: voice-band cleanup**, then drag the cutoff slider and watch the spectrum, Bode magnitude and pole-zero markers move together. In the listen bar under the status cards, press **Play dry** and then **Play filtered** to hear the same stimulus before and after the lowpass. Switch the Bode view to group delay and probe near Nyquist with the arrow keys. Choose **Synthetic preset: wideband noise** to see Chebyshev ripple, then export the JSON snapshot and the filtered WAV to take the exact experiment away.

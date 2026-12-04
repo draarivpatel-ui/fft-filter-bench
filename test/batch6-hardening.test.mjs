@@ -54,7 +54,7 @@ test('batch6 documented verification counts match the declared test files', () =
   const count = (file) => counts.get(file);
   const domCount = count('ui.test.cjs') + count('ui2.test.cjs') + count('ui3.test.cjs');
   const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
-  assert.equal(total, 360);
+  assert.equal(total, 364);
 
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const devpost = readFileSync(new URL('../DEVPOST_UPGRADE.md', import.meta.url), 'utf8');

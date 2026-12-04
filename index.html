@@ -38,6 +38,11 @@
   </section>
 
   <main id="workbench" class="layout">
+    <section class="problem" aria-labelledby="problem-title">
+      <h2 id="problem-title">The problem</h2>
+      <p>A filter is usually judged from one graph. Magnitude alone hides delay and stability margin, and a spectrum alone hides what the output waveform and sound become. FFT Filter Bench recomputes the waveform, spectrum, frequency response, pole-zero plane and stability verdict together on every change, and plays the signal dry against filtered.</p>
+    </section>
+
     <aside class="panel controls-panel" aria-label="Experiment controls">
       <div class="panel-head">
         <h2>Experiment</h2>
@@ -208,6 +213,23 @@
         <span id="probeAnnounce" class="visually-hidden" aria-live="polite" aria-atomic="true"></span>
       </div>
 
+      <div class="panel audition-panel">
+        <div class="audition-row">
+          <h2>Hear dry against filtered</h2>
+          <div class="export-buttons">
+            <button id="audDryBtn" class="btn" type="button" aria-pressed="false">Play dry</button>
+            <button id="audWetBtn" class="btn" type="button" aria-pressed="false">Play filtered</button>
+            <button id="audFirBtn" class="btn" type="button" aria-pressed="false">Play FIR output</button>
+            <button id="audStopBtn" class="btn btn-ghost" type="button">Stop</button>
+            <label class="aud-level" for="audGain">Level
+              <input id="audGain" type="range" min="0" max="1" step="0.01" value="0.35">
+            </label>
+            <button id="audMuteBtn" class="btn btn-ghost" type="button" aria-pressed="false">Mute</button>
+          </div>
+        </div>
+        <p id="audNote" class="hint">Dry is the untouched synthetic stimulus. Filtered plays it through the designed biquad and FIR output through the designed FIR. Level is safety-clamped.</p>
+      </div>
+
       <div class="plot-grid">
         <article class="panel plot-panel">
           <div class="plot-head"><h2>Signal: source and filtered</h2></div>
@@ -282,21 +304,6 @@
           </div>
           <div id="bodeTable" class="sr-only" aria-label="Bode data table"></div>
         </article>
-      </div>
-
-      <div class="panel audition-panel">
-        <div class="export-head"><h2>WebAudio A/B audition</h2></div>
-        <div class="export-buttons">
-          <button id="audDryBtn" class="btn" type="button">Play dry</button>
-          <button id="audWetBtn" class="btn" type="button">Play filtered</button>
-          <button id="audFirBtn" class="btn" type="button">Play FIR output</button>
-          <button id="audStopBtn" class="btn btn-ghost" type="button">Stop</button>
-          <label class="aud-level" for="audGain">Level
-            <input id="audGain" type="range" min="0" max="1" step="0.01" value="0.35">
-          </label>
-          <button id="audMuteBtn" class="btn btn-ghost" type="button" aria-pressed="false">Mute</button>
-        </div>
-        <p id="audNote" class="hint">Looping the current benchmark stimulus through the WebAudio engine. Level is safety-clamped.</p>
       </div>
 
       <div class="panel selftest-panel">

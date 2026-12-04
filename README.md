@@ -10,7 +10,7 @@ Open `index.html` directly from disk. There are no dependencies, build steps, ac
 
 | Preset | What it demonstrates |
 | --- | --- |
-| Voice-band cleanup | Synthetic 1 kHz tone plus 7 kHz and 17 kHz interference, Butterworth lowpass at fc 0.08 |
+| Voice-band cleanup | Synthetic 1 kHz tone plus 7 kHz and 15 kHz interference, Butterworth lowpass at fc 0.08 |
 | Anti-alias study | A tone near Nyquist and a 65-tap Blackman FIR transition band |
 | Two-tone isolation | Two separated tones with a constant-peak bandpass, Q controls selectivity |
 | Wideband noise | Noise-dominated stimulus with a Chebyshev I lowpass showing passband ripple |
@@ -38,11 +38,12 @@ FIR filters are odd-tap windowed-sinc designs with rectangular, Hann, Hamming or
 
 ## Workbench features
 
+- A one-paragraph problem statement opens the page, above the experiment controls, and comes first on a phone.
 - Live Canvas plots: source and filtered waveforms, windowed FFT magnitude spectra, selectable Bode magnitude / phase / unwrapped phase / group delay for the biquad, and magnitude / unwrapped phase / group delay for the FIR.
 - Two interactive SVG z-plane plots: the biquad pole-zero plane and a dedicated FIR zero plane with the origin pole. Both draw the unit circle and a radius-fitted grid, and every marker is clickable and keyboard-focusable, reporting the exact complex coordinate, radius and multiplicity on activation.
 - Live BIBO stability verdicts: `max |p_i| < 1` for the IIR and the FIR zero set with solver diagnostics (convergence flag and maximum backward residual).
 - Spec-mask compliance verifier: enter passband/stopband edges, a ripple ceiling, attenuation floor and linear-phase symmetry tolerance; the mask is drawn over the measured response and a live PASS/FAIL badge reports the combined verdict for every applicable filter, with the per-filter ripple, attenuation, transition width and symmetry numbers printed below.
-- Pure WebAudio audition: synthesizes the current benchmark stimulus locally and plays it dry, through the biquad or through the FIR. Stop and mute controls are always reachable, samples are hard-clamped to [-1, 1] and gain is clamped to 0.8. No audio files, media elements or network streams.
+- Pure WebAudio audition: synthesizes the current benchmark stimulus locally and plays it dry, through the biquad or through the FIR. The listen bar sits directly under the status cards, inside the first screen at 1440x900 and 1366x768, and the play button of the variant that is sounding is marked as pressed. Stop and mute controls are always reachable, samples are hard-clamped to [-1, 1] and gain is clamped to 0.8. No audio files, media elements or network streams.
 - In-page self-test battery: FFT/IFFT round-trip error below 1e-10, Parseval's theorem, Butterworth cutoff gain, FIR unity DC gain and constant group delay, BIBO pole stability across all families, polynomial root solving, the SHA-256 known vector and spec-mask pass/fail cases, with per-test PASS lines and a summary.
 - URL-hash bookmarking: `Bookmark` serializes the full design state into a versioned `#v=2...` hash, copies the URL to the clipboard and restores valid control values exactly on load while dropping out-of-range or unknown fields.
 - Real-time diagnostics: stability, maximum pole radius, gain at cutoff, DC group delay, input and output RMS, Parseval relative error and finite-sample status.
@@ -65,13 +66,13 @@ Equivalent exact command:
 node --test --test-reporter=spec test/dsp.test.mjs test/invariants.test.mjs test/extended.test.mjs test/analysis.test.mjs test/l510-revamp.test.mjs ui.test.cjs ui2.test.cjs ui3.test.cjs test/batch6-hardening.test.mjs
 ```
 
-**360 tests passed, 0 failed, 0 skipped** across the engine, invariant, edge-case, analysis, numerical-hardening, security-hardening and deterministic DOM suites.
+**364 tests passed, 0 failed, 0 skipped** across the engine, invariant, edge-case, analysis, numerical-hardening, security-hardening and deterministic DOM suites. The count was reproduced on December 4, 2026 on Node v26.8.1.
 
 Coverage includes Parseval energy at five transform sizes, IFFT round trips up to N=2048, FFT linearity and circular-shift phase, conjugate symmetry, window symmetry, FIR unity DC gain and linear phase, Butterworth -3.0103 dB at cutoff, Chebyshev ripple depth across five ripple values, highpass and bandpass endpoint gains, Jury stability across all four families and seven cutoffs, pole-zero polynomial residuals, analytic group delay versus central finite differences, matched-cutoff rolloff, exporter round trips, WAV header validity and SVG finiteness. The analysis suite adds companion-QR root solving across tap counts and windows (including dropped-root accounting), backward-error certification, unwrapped-phase continuity, spec-mask pass/fail boundaries, SHA-256 fingerprints, hash round trips, the Q2.30 header and the self-test battery itself.
 
 The deterministic DOM adapter executes the real `index.html` scripts. It checks startup, all four presets, control handlers, Bode and FIR view segment buttons, z-plane marker activation, the spec badge and readout, keyboard probes and pinning, DPI-aware canvas resize, theme and guide toggles, storage failure, invalid seed clamping, error-state export blocking, all eleven downloads, URL-hash bookmarking and restoration, the self-test panel and the absence of remote script sources. It records zero console errors. It does not measure browser layout or claim a rendered screenshot.
 
-`npm run audit` (`scripts/browser-audit.mjs`) runs the app in real headless Chromium at 1440x900 and 390x844 with real pointer and keyboard input: 58 checks covering every response view, probe pinning, marker clicks and keyboard activation, the spec badge flip, all eleven downloads, the fingerprinted report, hash restore in a fresh page, the self-test battery, the audition controls and layout overflow. It resolves a local or global Playwright install (the repository itself stays dependency-free). Latest run: **58/58 passed**, with zero console errors, zero uncaught page errors, zero external network requests and zero horizontal overflow at both sizes.
+`npm run audit` (`scripts/browser-audit.mjs`) runs the app in real headless Chromium at 1440x900 and 390x844 with real pointer and keyboard input: 58 checks covering every response view, probe pinning, marker clicks and keyboard activation, the spec badge flip, all eleven downloads, the fingerprinted report, hash restore in a fresh page, the self-test battery, the audition controls and layout overflow. It resolves a local or global Playwright install (the repository itself stays dependency-free). An earlier revision recorded **58/58 passed**, with zero console errors, zero uncaught page errors, zero external network requests and zero horizontal overflow at both sizes. The layout change of December 4, 2026 (the problem statement and the listen bar) has not been run through this script, because its Chromium build was not installed on the machine that made the change. That change was checked instead in headless Chrome at 1440x900, 1366x768 and 390x844 with a dependency-free script: zero console errors, zero external requests, zero horizontal overflow, and all five listen controls answering real pointer clicks.
 
 Optional timing check: `npm run bench`. On Node v26.8.1 in this environment, a 65,536-point FFT took 5.42 ms, a 65,536-sample biquad pass 0.40 ms, a 4,096-point Bode sweep 1.00 ms, and the Parseval relative error was 8.305e-13. These are local timing numbers, not hardware benchmarks.
 
@@ -113,4 +114,4 @@ For CommonJS, `require('./src/dsp.cjs')` exposes the same 97 exports. The analys
 
 This is an idealized, double-precision, offline DSP engine. It uses synthetic stimuli and analytic biquad designs; it does not model coefficient sensitivity, finite word length effects inside the filters, real ADC noise or loudspeaker/room behavior. The Q2.30 export quantizes coefficients but does not simulate the quantized response, a 16-bit WAV export demonstrates clipping but is not a perceptual audio test, and the WebAudio audition resynthesizes the stimulus at the host output rate rather than the configured sample rate. Higher-order cascaded designs, least-squares or equiripple FIR design, FFT convolution overlap-add and comparison against a reference filter-design library are the natural next engineering steps.
 
-Submission copy is in [DEVPOST_UPGRADE.md](DEVPOST_UPGRADE.md).
+Submission copy is in [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md). The engineering write-up of the filter corrections is in [DEVPOST_UPGRADE.md](DEVPOST_UPGRADE.md).

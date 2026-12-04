@@ -8,7 +8,7 @@
   const PRESETS = {
     voiceBand: {
       label: 'Synthetic preset: voice-band cleanup',
-      note: 'A 1 kHz tone stands in for speech; tones at 7 kHz and 17 kHz stand in for interference. Lowpass at fc 0.08.',
+      note: 'A 1 kHz tone stands in for speech; tones at 7 kHz and 15 kHz stand in for interference. Lowpass at fc 0.08.',
       tone1Hz: 1000, tone2Hz: 7000, noise: 0.10, family: 'butterworth', fc: 0.08, rippleDb: 1, Q: 4,
       sampleRate: 48000, fftSize: 2048, firTaps: 33, window: 'hamming'
     },
@@ -927,6 +927,12 @@
   // No audio files, no MediaElements, no network. Level is clamped to 0.8
   // and samples to [-1, 1]; the mute button forces the gain to zero.
   const audio = { ctx: null, src: null, gain: null, muted: false, playing: null };
+  const AUDITION_BUTTONS = { dry: 'audDryBtn', iir: 'audWetBtn', fir: 'audFirBtn' };
+
+  // Mark the play button of the variant that is sounding, or none when stopped.
+  function auditionPressed(kind) {
+    for (const [name, id] of Object.entries(AUDITION_BUTTONS)) $(id).setAttribute('aria-pressed', String(name === kind));
+  }
 
   function auditionSamples(kind) {
     const d = state.data;
@@ -964,6 +970,7 @@
   function auditionStop() {
     if (audio.src) { try { audio.src.stop(); } catch (e) { /* already stopped */ } audio.src = null; }
     audio.playing = null;
+    auditionPressed(null);
   }
 
   function auditionPlay(kind) {
@@ -988,6 +995,7 @@
     audio.gain.gain.value = audio.muted ? 0 : auditionLevel();
     src.start();
     audio.src = src; audio.playing = kind;
+    auditionPressed(kind);
     const normNote = audio.norm < 0.999 ? ` | normalized x${fmt(audio.norm, 2)} (dry peak was ${fmt(0.98 / audio.norm, 2)})` : '';
     $('audNote').textContent = `Playing ${kind} | ${fmt(samples.length / audio.ctx.sampleRate, 2)} s loop at ${audio.ctx.sampleRate} Hz | level ${fmt(audio.gain.gain.value, 2)} (clamped to 0.8)${normNote}`;
   }

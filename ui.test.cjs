@@ -52,6 +52,41 @@ test('startup binds the real DSP engine and renders every plot without errors', 
   h.dispose();
 });
 
+test('the problem statement opens the page and the listen bar sits above the plots', () => {
+  const h = bench();
+  const main = h.document.querySelector('main.layout');
+  const problem = main.querySelector('section.problem');
+  assert.ok(problem, 'missing problem section');
+  assert.equal(main.children[0], problem, 'the problem statement must come first');
+  assert.equal(problem.querySelector('h2').textContent, 'The problem');
+  assert.ok(problem.querySelector('p').textContent.length > 100);
+  const stage = h.document.querySelector('section.stage');
+  const at = name => [...stage.children].findIndex(el => el.className.split(/\s+/).includes(name));
+  assert.ok(at('audition-panel') > 0 && at('audition-panel') < at('plot-grid'), 'the listen bar must precede the plots');
+  assert.equal(at('audition-panel'), at('status-panel') + 1, 'the listen bar follows the status cards');
+  for (const id of ['audDryBtn', 'audWetBtn', 'audFirBtn', 'audStopBtn', 'audGain', 'audMuteBtn', 'audNote']) {
+    assert.ok(stage.querySelector('#' + id), id + ' must live in the listen bar');
+  }
+  assert.deepEqual(h.errors, []);
+  h.dispose();
+});
+
+test('the voice-band preset note names the tones the engine really builds', () => {
+  const h = bench();
+  const d = h.sandbox.__FFTB__.data;
+  const N = d.input.length;
+  const fs = 48000;
+  const re = Float64Array.from(d.input), im = new Float64Array(N);
+  D.fft(re, im, false);
+  const bin = hz => Math.round(hz * N / fs);
+  const mag = hz => Math.hypot(re[bin(hz)], im[bin(hz)]);
+  // The page adds a third tone 8 kHz above tone B, so the default preset
+  // carries 15 kHz and nothing at 17 kHz.
+  assert.ok(mag(15000) > 20 * mag(17000), `15 kHz bin ${mag(15000)} against 17 kHz bin ${mag(17000)}`);
+  assert.match(h.get('presetNote').textContent, /7 kHz and 15 kHz/);
+  h.dispose();
+});
+
 test('all four synthetic presets recompute stable finite experiments', () => {
   const h = bench();
   for (const name of ['voiceBand', 'antiAlias', 'notchTwoTone', 'widebandNoise']) {

@@ -421,6 +421,28 @@ test('audition buffer samples are clamped into [-1, 1]', () => {
   h.dispose();
 });
 
+test('audition marks the sounding variant on its play button', () => {
+  const stub = fakeAudioContext();
+  const h = bench({ beforeBoot: ({ sandbox }) => { sandbox.AudioContext = stub.FakeAudioContext; } });
+  const pressed = () => ['audDryBtn', 'audWetBtn', 'audFirBtn'].map(id => h.get(id).getAttribute('aria-pressed')).join(',');
+  assert.equal(pressed(), 'false,false,false');
+  h.get('audDryBtn').click();
+  assert.equal(pressed(), 'true,false,false');
+  h.get('audFirBtn').click();
+  assert.equal(pressed(), 'false,false,true');
+  h.get('audStopBtn').click();
+  assert.equal(pressed(), 'false,false,false');
+  h.dispose();
+});
+
+test('audition leaves every play button unpressed when WebAudio is unavailable', () => {
+  const h = bench();
+  h.get('audWetBtn').click();
+  assert.equal(h.get('audWetBtn').getAttribute('aria-pressed'), 'false');
+  assert.match(h.get('audNote').textContent, /not available/i);
+  h.dispose();
+});
+
 /* ------------------------------ Self-test UI ------------------------------- */
 test('self-test button renders the full battery results as list items', () => {
   const h = bench();
